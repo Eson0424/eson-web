@@ -33,7 +33,7 @@ export interface WorkCaseStudySection {
 export interface WorkGalleryItem {
   id: string
   caption: string
-  /** ← Media；暂无真实素材时留空，由 PlaceholderVisual 渲染占位视觉 */
+  /** Optional real cover media retained from the local content source. */
   media?: MediaRef
 }
 

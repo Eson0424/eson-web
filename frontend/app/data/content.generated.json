@@ -1,0 +1,33 @@
+{
+  "generated": true,
+  "doNotEdit": true,
+  "target": "website",
+  "schemaVersion": "1.0.0",
+  "contentVersion": "ae32501f722be115",
+  "generatedAt": "2026-11-16T04:41:16.000Z",
+  "source": "ESON-Knowledge-Base/content",
+  "sourceCommit": "867a5508d35b",
+  "sourceDirty": true,
+  "counts": {
+    "brand": 2,
+    "experience": 12,
+    "lab": 2,
+    "page": 6,
+    "profile": 2,
+    "project": 8,
+    "service": 10,
+    "technology": 14,
+    "writing": 10
+  },
+  "publicCounts": {
+    "brand": 2,
+    "experience": 12,
+    "lab": 2,
+    "page": 6,
+    "profile": 2,
+    "project": 6,
+    "service": 10,
+    "technology": 14,
+    "writing": 10
+  }
+}

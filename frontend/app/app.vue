@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
+const generated = useGeneratedContent()
 
 /**
  * 默认社交分享图：站点级兜底，保证任何页面都有 og:image。
@@ -18,8 +19,19 @@ useHead(() => ({
     lang: locale.value,
   },
   meta: [
+    { property: 'og:site_name', content: generated.value.home.hero.brand },
     { key: 'og:image', property: 'og:image', content: defaultOgImage.value },
+    {
+      key: 'og:image:alt',
+      property: 'og:image:alt',
+      content: `${generated.value.home.hero.brand} — ${generated.value.home.hero.headline.join(' ')}`,
+    },
     { key: 'twitter:image', name: 'twitter:image', content: defaultOgImage.value },
+    {
+      key: 'twitter:image:alt',
+      name: 'twitter:image:alt',
+      content: `${generated.value.home.hero.brand} — ${generated.value.home.hero.headline.join(' ')}`,
+    },
   ],
 }))
 </script>

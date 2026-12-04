@@ -88,7 +88,7 @@ describeWithDatabase('Admin Experience CMS (e2e)', () => {
     }
   })
 
-  it('creates an experience that is immediately visible on the Public API', async () => {
+  it('keeps database experience writes isolated from the Knowledge Base Public API', async () => {
     const created = await createExperience({
       sortOrder: 20,
       employmentType: 'FULL_TIME',
@@ -116,16 +116,11 @@ describeWithDatabase('Admin Experience CMS (e2e)', () => {
     // 展示字段只存在于 translations（顶层 company / role 由服务层显式不写）
 
     const items = await publicList()
-    const published = items.find((item) => item.id === created.body.data.id)
 
-    expect(published).toBeDefined()
-    expect(published?.company).toBe(`示例公司 ${MARKER}`)
-    expect(published?.role).toBe(`高级工程师 ${MARKER}`)
-    expect(published?.isCurrent).toBe(true)
-    expect(published?.location).toBe(`Remote-${MARKER}`)
+    expect(items.some((item) => item.id === created.body.data.id)).toBe(false)
   })
 
-  it('falls back to zh-CN on the Public API when en-US is missing', async () => {
+  it('does not expose database-only experience entries or fallback translations', async () => {
     const created = await createExperience({
       sortOrder: 21,
       translations: [{ locale: 'zh-CN', roleName: `仅中文经历 ${MARKER}` }],
@@ -134,15 +129,11 @@ describeWithDatabase('Admin Experience CMS (e2e)', () => {
     const response = await api()
       .get(`/api/v1/experience?pageSize=100&locale=en-US`)
       .expect(200)
-    const entry = (response.body.data as Array<Record<string, unknown>>).find(
-      (item) => item.id === created.body.data.id,
-    )
-
-    expect(entry?.locale).toBe('zh-CN')
-    expect(entry?.localeFallback).toBe(true)
-    expect(entry?.role).toBe(`仅中文经历 ${MARKER}`)
-    // 未提供公司时不伪造
-    expect(entry).not.toHaveProperty('company')
+    expect(
+      (response.body.data as Array<Record<string, unknown>>).some(
+        (item) => item.id === created.body.data.id,
+      ),
+    ).toBe(false)
   })
 
   it('updates fields and translations without breaking atomicity', async () => {
@@ -175,9 +166,8 @@ describeWithDatabase('Admin Experience CMS (e2e)', () => {
     ).toMatchObject({ roleName: `更新后 ${MARKER}`, companyName: `新公司 ${MARKER}`, summary: '新摘要' })
 
     const items = await publicList()
-    const published = items.find((item) => item.id === created.body.data.id)
 
-    expect(published?.company).toBe(`新公司 ${MARKER}`)
+    expect(items.some((item) => item.id === created.body.data.id)).toBe(false)
   })
 
   it('rejects isCurrent combined with endDate on create and update', async () => {
@@ -330,7 +320,7 @@ describeWithDatabase('Admin Experience CMS (e2e)', () => {
 
     const beforeDelete = await publicList()
 
-    expect(beforeDelete.some((item) => item.id === created.body.data.id)).toBe(true)
+    expect(beforeDelete.some((item) => item.id === created.body.data.id)).toBe(false)
 
     const deleted = await asAdmin('delete', `/api/v1/admin/experiences/${created.body.data.id}`).expect(200)
 

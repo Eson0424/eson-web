@@ -533,20 +533,16 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://esonji.cn/beian
 
 ```bash
 C=$(curl -s https://esonji.cn/contact)
-echo "$C" | grep -c 'jikang0424@163.com'            # 期望 >=1（可见文本）
-echo "$C" | grep -c 'mailto:jikang0424@163.com'     # 期望 >=1（可点击）
-echo "$C" | grep -c '>发送<'                        # 期望 1（按钮文案）
+echo "$C" | grep -c '发送合作咨询'                   # 期望 >=1
+echo "$C" | grep -c '讨论职业机会'                   # 期望 >=1
+echo "$C" | grep -c '<dialog'                       # 期望 1（联系表单容器）
 echo "$C" | grep -c '下一阶段'                       # 期望 0
 echo "$C" | grep -c '待配置'                         # 期望 0
 echo "$C" | grep -c '检查内容'                       # 期望 0
 echo "$C" | grep -ciE 'github|linkedin'             # 期望 0（未提供，不渲染空链接）
 ```
 
-页脚同样检查邮箱：
-
-```bash
-curl -s https://esonji.cn/ | grep -c 'mailto:jikang0424@163.com'   # 期望 >=1
-```
+当前联系页以表单入口为主，不再要求页脚直接渲染邮箱链接。
 
 **表单链路验证（人工，仅 1 次）**
 

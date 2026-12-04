@@ -27,18 +27,16 @@ const {
 }>()
 
 const VARIANT_CLASSES = {
-  primary:
-    'rounded-sm bg-accent-strong text-white hover:bg-accent-bright active:bg-accent-strong',
-  secondary:
-    'rounded-sm border border-line-strong bg-transparent text-ink hover:border-ink-muted hover:bg-surface active:bg-surface-elevated',
-  ghost: 'rounded-sm text-ink-secondary hover:text-ink',
-  text: 'text-ink hover:text-accent-text',
+  primary: 'site-button--primary',
+  secondary: 'site-button--secondary',
+  ghost: 'site-button--ghost',
+  text: 'site-button--text',
 } as const
 
 const SIZE_CLASSES = {
-  sm: 'min-h-8 gap-1.5 px-3 text-small',
-  md: 'min-h-11 gap-2 px-4 text-small',
-  lg: 'min-h-12 gap-2.5 px-5 text-body',
+  sm: 'site-button--sm',
+  md: 'site-button--md',
+  lg: 'site-button--lg',
 } as const
 
 const isInactive = computed(() => disabled || loading)
@@ -46,12 +44,12 @@ const isButton = computed(() => !to && !href)
 
 const buttonClasses = computed(() =>
   cn(
-    'inline-flex items-center justify-center font-medium transition-colors duration-[var(--duration-ui)] ease-[var(--ease-out)]',
+    'site-button group/button',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     variant === 'text' && 'px-0',
     block && 'w-full',
-    isInactive.value && 'pointer-events-none opacity-50',
+    isInactive.value && 'pointer-events-none opacity-70',
   ),
 )
 
@@ -96,6 +94,10 @@ defineExpose({
   >
     <slot name="leading" />
     <span :class="cn('inline-flex items-center', loading && 'opacity-70')"><slot /></span>
-    <slot name="trailing" />
+    <slot name="trailing">
+      <AppIcon v-if="variant === 'text' && !loading" decorative size="sm">
+        <span class="transition-transform duration-150 group-hover/button:translate-x-1">→</span>
+      </AppIcon>
+    </slot>
   </component>
 </template>

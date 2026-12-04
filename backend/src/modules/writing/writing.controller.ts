@@ -3,18 +3,18 @@ import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
 import { resolveLocale } from '../../common/constants/locale.js'
 import { ContentQueryDto } from '../../common/dto/content-query.dto.js'
 import { LocaleQueryDto } from '../../common/dto/locale-query.dto.js'
-import { WritingService } from './writing.service.js'
+import { KnowledgeContentService } from '../knowledge-content/knowledge-content.service.js'
 
 @ApiTags('writing')
 @Controller('writing')
 export class WritingController {
-  constructor(private readonly writing: WritingService) {}
+  constructor(private readonly content: KnowledgeContentService) {}
 
   @Get()
   @ApiOperation({ summary: 'Public writing list（仅 PUBLISHED，默认 publishedAt DESC）' })
   @ApiOkResponse({ description: 'Paginated list of published articles' })
   list(@Query() query: ContentQueryDto, @Headers('accept-language') acceptLanguage?: string) {
-    return this.writing.list(query, resolveLocale(query.locale, acceptLanguage))
+    return this.content.publicList('writing', query, resolveLocale(query.locale, acceptLanguage))
   }
 
   @Get(':slug')
@@ -25,6 +25,6 @@ export class WritingController {
     @Query() query: LocaleQueryDto,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.writing.findBySlug(slug, resolveLocale(query.locale, acceptLanguage))
+    return this.content.publicFind('writing', slug, resolveLocale(query.locale, acceptLanguage))
   }
 }

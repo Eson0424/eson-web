@@ -1,64 +1,41 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    background-color: #f2f4f1;
+    color-scheme: light;
+    scrollbar-color: #536263 #f2f4f1;
     scrollbar-gutter: stable;
-    background-color: var(--color-background);
   }
 
-  /* 平滑滚动仅在用户未要求减少动效时启用（DESIGN §25、§27）。 */
   @media (prefers-reduced-motion: no-preference) {
-    html {
-      scroll-behavior: smooth;
-    }
+    html { scroll-behavior: smooth; }
   }
 
   body {
-    min-height: 100dvh;
-    background-color: var(--color-background);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
+    background: #f2f4f1;
+    color: #1e2b2d;
+    font-family: var(--font-body);
     font-size: var(--text-body);
-    font-weight: var(--text-body--font-weight);
+    font-weight: 400;
     line-height: var(--text-body--line-height);
+    min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
-  ::selection {
-    background-color: var(--color-accent-soft);
-    color: var(--color-ink);
-  }
+  ::selection { background: #b34732; color: #fff; }
+  :focus-visible { outline: 2px solid #b34732; outline-offset: 3px; }
+  :where(a) { color: inherit; text-decoration: none; }
+  :where(hr) { border: 0; border-top: 1px solid #d7deda; }
+  :where(img) { background-color: #fafbf8; }
+  :where(button, a, input, textarea, select) { -webkit-tap-highlight-color: transparent; }
 
-  /* 键盘焦点必须始终可见（WCAG 2.2 SC 2.4.11 / 2.4.13）。 */
-  :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  :where(a) {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  :where(hr) {
-    border: 0;
-    border-top: 1px solid var(--color-line);
-  }
-
-  /* Reduced motion：关闭非必要动效，内容保持完全可用（DESIGN §27、AGENTS §18）。 */
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    *, *::before, *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
-    }
-
-    .reveal {
-      opacity: 1 !important;
-      transform: none !important;
+      transition-duration: 0.01ms !important;
     }
   }
 }

@@ -1,86 +1,47 @@
 <script setup lang="ts">
-import type { LabLink } from '~/types/lab'
-import { toCoverImage } from '~/utils/cover'
+import { createBreadcrumbSchema, createCreativeWorkSchema } from '~/utils/structured-data'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
 const { items } = useLabList()
-
 const slug = computed(() => String(route.params.slug ?? ''))
 const labData = useLabDetail(slug)
 await labData
-
 const { experiment, notFound } = labData
 
 if (notFound.value) {
-  throw createError({
-    statusCode: 404,
-    statusMessage: t('lab.notFoundTitle'),
-    message: t('lab.notFoundMessage'),
-    fatal: true,
-  })
+  throw createError({ statusCode: 404, statusMessage: t('lab.notFoundTitle'), message: t('lab.notFoundMessage'), fatal: true })
 }
 
 const detail = experiment.value
-
 if (!detail) {
-  throw createError({
-    statusCode: 500,
-    statusMessage: t('states.errorLab'),
-    message: t('states.errorHint'),
-    fatal: true,
-  })
+  throw createError({ statusCode: 500, statusMessage: t('states.errorLab'), message: t('states.errorHint'), fatal: true })
 }
 
 const pageTitle = computed(() => detail.seoTitle ?? `${detail.title} — ESON`)
 const pageDescription = computed(() => detail.seoDescription ?? detail.summary)
-const canonicalUrl = computed(
-  () => new URL(`/lab/${detail.slug}`, runtimeConfig.public.siteUrl).toString(),
-)
-
-// 封面已由 Public API 随内容返回（cover.url）；这里只把它解析成可直接引用的绝对地址。
-const coverImage = computed(() =>
-  toCoverImage(detail.cover, {
-    apiBase: runtimeConfig.public.apiBase,
-    altFallback: detail.title,
-  }),
-)
-
-// 只渲染真实存在的链接；无数据时不生成任何伪造的 GitHub / Demo 链接。
-const links = computed<LabLink[]>(() => {
-  const result: LabLink[] = []
-
-  if (detail.projectUrl) {
-    result.push({ label: t('lab.linkProject'), href: detail.projectUrl })
-  }
-
-  if (detail.demoUrl) {
-    result.push({ label: t('common.demo'), href: detail.demoUrl })
-  }
-
-  if (detail.githubUrl) {
-    result.push({ label: t('common.github'), href: detail.githubUrl })
-  }
-
-  return result
-})
-
+const canonicalUrl = computed(() => new URL(`/lab/${detail.slug}`, runtimeConfig.public.siteUrl).toString())
 const nextExperiment = computed(() => {
-  const list = items.value
-
-  if (list.length < 2) {
-    return null
-  }
-
-  const currentIndex = list.findIndex((item) => item.slug === detail.slug)
-
-  if (currentIndex === -1) {
-    return null
-  }
-
-  return list[(currentIndex + 1) % list.length] ?? null
+  const index = items.value.findIndex((item) => item.slug === detail.slug)
+  return index >= 0 && items.value.length > 1 ? items.value[(index + 1) % items.value.length] : null
 })
+const schema = computed(() => createCreativeWorkSchema({
+  type: 'CreativeWork',
+  name: detail.title,
+  description: pageDescription.value,
+  url: canonicalUrl.value,
+  inLanguage: locale.value,
+  siteUrl: runtimeConfig.public.siteUrl,
+  datePublished: detail.publishedAt,
+  keywords: detail.technologies,
+  section: detail.categories[0],
+}))
+const breadcrumbSchema = computed(() => createBreadcrumbSchema(runtimeConfig.public.siteUrl, [
+  { name: t('nav.home'), path: '/' },
+  { name: t('nav.lab'), path: '/lab' },
+  { name: detail.title, path: `/lab/${detail.slug}` },
+]))
 
 useSeoMeta({
   title: () => pageTitle.value,
@@ -89,69 +50,92 @@ useSeoMeta({
   ogDescription: () => pageDescription.value,
   ogType: 'article',
   ogUrl: () => canonicalUrl.value,
+  ogLocale: () => locale.value === 'zh-CN' ? 'zh_CN' : 'en_US',
   twitterCard: 'summary_large_image',
   twitterTitle: () => pageTitle.value,
   twitterDescription: () => pageDescription.value,
 })
 
-useHead({
-  link: [{ href: canonicalUrl, rel: 'canonical' }],
-  meta: [
-    ...(detail.publishedAt
-      ? [{ property: 'article:published_time', content: detail.publishedAt }]
-      : []),
-    ...(detail.categories[0]
-      ? [{ property: 'article:section', content: detail.categories[0] }]
-      : []),
-    ...detail.technologies.map((technology) => ({
-      property: 'article:tag',
-      content: technology,
-    })),
-    ...(coverImage.value
-      ? [
-          { key: 'og:image', property: 'og:image', content: coverImage.value.src },
-          { key: 'twitter:image', name: 'twitter:image', content: coverImage.value.src },
-        ]
-      : []),
+useHead(() => ({
+  link: [{ href: canonicalUrl.value, rel: 'canonical' }],
+  script: [
+    { type: 'application/ld+json', innerHTML: JSON.stringify(schema.value) },
+    { type: 'application/ld+json', innerHTML: JSON.stringify(breadcrumbSchema.value) },
   ],
-})
+}))
 </script>
 
 <template>
-  <article>
-    <LabDetailHero :experiment="detail" :links="links" />
-
-    <div class="flex flex-col">
-      <LabExperimentSection
-        v-for="(section, index) in detail.sections"
-        :key="section.id"
-        :index="index + 1"
-        :section="section"
-        :technologies="detail.technologies"
-      />
-
-      <LabGallery v-if="detail.gallery.length > 0" :items="detail.gallery" :title="detail.title" />
-
-      <AppSection v-if="links.length > 0" id="links" labelled-by="lab-links-heading" spacing="sm">
-        <div class="flex flex-col gap-8">
-          <AppSectionHeader id="lab-links-heading" :title="t('lab.links')" />
-          <LabLinks :links="links" />
+  <article class="site-wrap">
+    <header class="site-case-hero">
+      <div>
+        <NuxtLink class="site-lab-preview__link" to="/lab">{{ t('nav.lab') }} ↗</NuxtLink>
+        <p class="site-kicker mt-8">{{ t(`lab.status.${detail.status}`) }} · {{ detail.year }}</p>
+        <h1>{{ detail.title }}</h1>
+        <p class="site-case-hero__name">{{ detail.subtitle || detail.summary }}</p>
+        <p class="site-case-hero__summary">{{ detail.summary }}</p>
+      </div>
+      <aside class="site-project-facts">
+        <dl>
+        <div class="site-project-facts__row">
+          <dt class="site-project-facts__label">{{ t('lab.statusLabel') }}</dt>
+          <dd class="site-project-facts__value">{{ t(`lab.status.${detail.status}`) }}</dd>
         </div>
-      </AppSection>
-
-      <AppSection
-        v-if="nextExperiment"
-        id="next-experiment"
-        labelled-by="next-experiment-heading"
-        spacing="sm"
-      >
-        <div class="flex flex-col gap-8">
-          <AppSectionHeader id="next-experiment-heading" :title="t('lab.nextExperiment')" />
-          <div class="flex flex-col">
-            <LabItem :experiment="nextExperiment" :index="1" />
-          </div>
+        <div class="site-project-facts__row">
+          <dt class="site-project-facts__label">{{ t('lab.technologyLabel') }}</dt>
+          <dd class="site-project-facts__value">{{ detail.technologies.join(' · ') }}</dd>
         </div>
-      </AppSection>
-    </div>
+        <div v-if="detail.projectUrl" class="site-project-facts__row">
+          <dt class="site-project-facts__label">{{ t('work.linkProject') }}</dt>
+          <dd class="site-project-facts__value">
+            <a :href="detail.projectUrl" rel="noopener noreferrer" target="_blank">{{ detail.projectUrl }} ↗</a>
+          </dd>
+        </div>
+        </dl>
+      </aside>
+    </header>
+
+    <section class="site-dark-panel site-case-process" aria-labelledby="lab-flow-title">
+      <p class="site-delivery__label">{{ t('portfolio.lab.workflowEyebrow') }}</p>
+      <h2 id="lab-flow-title">{{ t('portfolio.lab.workflowTitle') }}</h2>
+      <ol class="site-case-process__grid">
+        <li v-for="(section, index) in detail.sections.slice(0, 5)" :key="section.id" class="site-case-process__step">
+          <span>0{{ index + 1 }}</span>
+          <h3>{{ section.title }}</h3>
+          <p>{{ section.paragraphs[0] || section.bullets?.[0] }}</p>
+        </li>
+      </ol>
+    </section>
+
+    <section v-for="(section, index) in detail.sections" :key="section.id" class="site-case-section">
+      <header>
+        <p class="site-kicker">{{ String(index + 1).padStart(2, '0') }} / {{ section.title }}</p>
+        <h2>{{ section.title }}</h2>
+      </header>
+      <div class="site-case-section__body">
+        <p v-for="paragraph in section.paragraphs" :key="paragraph">{{ paragraph }}</p>
+        <ul v-if="section.bullets?.length">
+          <li v-for="bullet in section.bullets" :key="bullet">{{ bullet }}</li>
+        </ul>
+        <p v-if="section.kind === 'technology'" class="site-section-label mt-5">{{ detail.technologies.join(' · ') }}</p>
+      </div>
+    </section>
+
+    <nav v-if="nextExperiment" class="site-next" :aria-label="t('lab.nextExperiment')">
+      <div>
+        <p class="site-kicker">{{ t('lab.nextExperiment') }}</p>
+        <h2>{{ nextExperiment.title }}</h2>
+      </div>
+      <NuxtLink class="site-button site-button--secondary" :to="`/lab/${nextExperiment.slug}`">
+        {{ t('lab.viewExperiment') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
+      </NuxtLink>
+    </nav>
+    <nav v-else class="site-next" :aria-label="t('nav.lab')">
+      <div>
+        <p class="site-kicker">{{ t('portfolio.lab.notes') }}</p>
+        <h2>{{ t('portfolio.lab.statusCopy') }}</h2>
+      </div>
+      <NuxtLink class="site-button site-button--secondary" to="/lab">{{ t('nav.lab') }} ↗</NuxtLink>
+    </nav>
   </article>
 </template>

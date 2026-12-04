@@ -1,12 +1,12 @@
 {
-  "name": "ESON — Software Engineer & Builder",
+  "name": "ESON — Digital Product Developer",
   "short_name": "ESON",
-  "description": "ESON — Software Engineer & Builder. 个人作品与技术站点。",
+  "description": "ESON — 从界面到产品的工程记录、实验与技术写作。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#07080C",
-  "theme_color": "#07080C",
+  "background_color": "#07090A",
+  "theme_color": "#07090A",
   "lang": "zh-CN",
   "icons": [
     {

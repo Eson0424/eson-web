@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
+definePageMeta({ layout: 'admin', middleware: ['admin-auth', 'admin-content-legacy'] })
 
 const { t } = useI18n()
 const auth = useAuthStore()

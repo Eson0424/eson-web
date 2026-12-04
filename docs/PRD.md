@@ -216,11 +216,9 @@ BUILD
 
 - Professional
 - Technical
-- Futuristic
 - Minimal
-- Interactive
-- Premium
-- Experimental
+- Editorial
+- Practical
 
 避免：
 
@@ -240,25 +238,27 @@ BUILD
 
 采用：
 
-> **Dark / Technology / Immersive**
+> **Signal Ledger / Operational Editorial**
 
-但不是纯黑网站。
+Public 站点以 Obsidian 深色画面、Paper 编辑式插页与 Acid / Ember 双信号色构成现代编辑式构图。
 
-背景应使用深色层级，例如：
+基础色：
 
 ```text
-#07080C
-#0B0D12
-#10131A
+#07090A
+#F2F0E9
+#D9FF57
+#FF6A3D
 ```
 
-具体颜色将在 Design System 阶段正式确定。
+最终实现值以 `docs/DESIGN.md` 与 `app/assets/css/tokens.css` 为准。
 
 ---
 
 ## 5.2 动效
 
-网站需要具有明显的动态体验。
+动效服务于导航、状态反馈和有限的内容层次，不追求全站持续运动；必须支持
+`prefers-reduced-motion`。
 
 推荐使用：
 
@@ -270,7 +270,8 @@ BUILD
 - Text Animation
 - Image Reveal
 - Page Transition
-- Subtle WebGL
+- SVG Orbital Interaction
+- Project Carousel
 - Hover Interaction
 
 原则：
@@ -404,7 +405,6 @@ Home 是整个产品最重要的页面。
 HOME
 │
 ├── HERO
-├── INTRO
 ├── SELECTED WORK
 ├── CAPABILITIES
 ├── LAB
@@ -455,26 +455,11 @@ AI-Enhanced Digital Product Developer
 
 ---
 
-## 9.2 INTRO
-
-目标：
-
-进一步介绍个人定位。
-
-核心内容：
-
-- Software Engineering
-- AI
-- Digital Product
-- Frontend
-- Automation
-- E-commerce
-
----
-
-## 9.3 SELECTED WORK
+## 9.2 SELECTED WORK
 
 展示精选项目。
+
+SELECTED WORK 紧跟 HERO，是首页首个正文板块。个人开发理念统一由 About 页面承载，首页不再重复设置独立 INTRO / PRACTICE 板块。
 
 每个项目至少包含：
 
@@ -1432,7 +1417,7 @@ Positioning        AI-Enhanced Digital Product Developer
 Frontend Direction  Vue
 Language            Chinese + English
 Default Language    Chinese
-Visual              Dark / Technology / Immersive
+Visual              Signal Ledger / Operational Editorial
 Admin               Yes
 V1                  Production Ready
 Sitemap             Defined

@@ -13,9 +13,10 @@ import { AdminWorkController } from './work/admin-work.controller.js'
 import { AdminWorkService } from './work/admin-work.service.js'
 import { AdminWritingController } from './writing/admin-writing.controller.js'
 import { AdminWritingService } from './writing/admin-writing.service.js'
+import { KnowledgeContentModule } from '../knowledge-content/knowledge-content.module.js'
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, KnowledgeContentModule],
   controllers: [
     AdminController,
     AdminWorkController,

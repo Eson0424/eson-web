@@ -15,6 +15,7 @@ import { UsersModule } from './modules/users/users.module.js'
 import { WorkModule } from './modules/work/work.module.js'
 import { WritingModule } from './modules/writing/writing.module.js'
 import { AdminModule } from './modules/admin/admin.module.js'
+import { KnowledgeContentModule } from './modules/knowledge-content/knowledge-content.module.js'
 
 const DEFAULT_THROTTLE_TTL_MS = 60_000
 const DEFAULT_THROTTLE_LIMIT = 100
@@ -41,6 +42,7 @@ const DEFAULT_THROTTLE_LIMIT = 100
     UsersModule,
     AuthModule,
     ContactModule,
+    KnowledgeContentModule,
     AdminModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

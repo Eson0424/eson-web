@@ -1,112 +1,87 @@
 <script setup lang="ts">
-const { t } = useI18n()
-const { items, featured, remaining, status, refresh } = useLabList()
-const runtimeConfig = useRuntimeConfig()
+import { createCollectionPageSchema } from '~/utils/structured-data'
 
-const pageTitle = computed(() => `${t('lab.pageTitle')} — ESON`)
-const pageDescription = computed(() => t('lab.pageLede'))
+const { t, locale } = useI18n()
+const { items } = useLabList()
+const runtimeConfig = useRuntimeConfig()
+const experiment = computed(() => items.value[0] ?? null)
 const canonicalUrl = computed(() => new URL('/lab', runtimeConfig.public.siteUrl).toString())
+const title = computed(() => `${t('portfolio.lab.title')} — ESON`)
+const collectionJsonLd = computed(() => createCollectionPageSchema({
+  name: title.value,
+  description: t('portfolio.lab.lede'),
+  url: canonicalUrl.value,
+  inLanguage: locale.value,
+  items: items.value.map((item) => ({
+    name: item.title,
+    url: new URL(`/lab/${item.slug}`, runtimeConfig.public.siteUrl).toString(),
+  })),
+}))
 
 useSeoMeta({
-  title: () => pageTitle.value,
-  description: () => pageDescription.value,
-  ogTitle: () => pageTitle.value,
-  ogDescription: () => pageDescription.value,
+  title: () => title.value,
+  description: () => t('portfolio.lab.lede'),
+  ogTitle: () => title.value,
+  ogDescription: () => t('portfolio.lab.lede'),
   ogType: 'website',
   ogUrl: () => canonicalUrl.value,
   twitterCard: 'summary_large_image',
-  twitterTitle: () => pageTitle.value,
-  twitterDescription: () => pageDescription.value,
+  twitterTitle: () => title.value,
+  twitterDescription: () => t('portfolio.lab.lede'),
 })
 
-useHead({
-  link: [{ href: canonicalUrl, rel: 'canonical' }],
-})
+useHead(() => ({
+  link: [{ href: canonicalUrl.value, rel: 'canonical' }],
+  script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(collectionJsonLd.value) }],
+}))
 </script>
 
 <template>
-  <div>
-    <AppSection labelled-by="lab-page-heading" spacing="sm">
-      <div class="flex flex-col gap-6 pt-16 desktop:pt-24">
-        <p class="type-meta text-ink-secondary">[ {{ t('lab.pageKicker') }} ]</p>
-
-        <h1 id="lab-page-heading" class="type-h1">{{ t('lab.pageTitle') }}</h1>
-
-        <p class="type-body type-body-secondary type-reading-width">{{ t('lab.pageLede') }}</p>
-
-        <p class="type-meta text-ink-muted">
-          {{ t('lab.countLabel', { count: items.length }) }}
-        </p>
+  <div class="site-wrap">
+    <header class="site-lab-head">
+      <div>
+        <p class="site-kicker">{{ t('portfolio.lab.kicker') }}</p>
+        <h1 class="site-heading">{{ t('portfolio.lab.title') }}</h1>
+        <p class="site-copy mt-4 max-w-[780px]">{{ t('portfolio.lab.lede') }}</p>
       </div>
-    </AppSection>
+      <span v-if="experiment" class="site-status">{{ t(`lab.status.${experiment.status}`) }} · {{ experiment.year }}</span>
+    </header>
 
-    <AppSection v-if="status === 'pending'" spacing="sm">
-      <LoadingState :message="t('states.loadingLab')" />
-    </AppSection>
+    <section class="site-workflow" aria-labelledby="workflow-title">
+      <p class="site-kicker">{{ t('portfolio.lab.workflowEyebrow') }}</p>
+      <h2 id="workflow-title">{{ t('portfolio.lab.workflowTitle') }}</h2>
+      <ol class="site-workflow__steps">
+        <li v-for="step in 4" :key="step" class="site-workflow__step">
+          <span class="site-section-label">0{{ step }} / {{ t(`portfolio.lab.step${step}Label`) }}</span>
+          <h3>{{ t(`portfolio.lab.step${step}Title`) }}</h3>
+          <p>{{ t(`portfolio.lab.step${step}Copy`) }}</p>
+        </li>
+      </ol>
+    </section>
 
-    <AppSection v-else-if="status === 'error'" spacing="sm">
-      <ErrorState
-        :hint="t('states.errorHint')"
-        :message="t('states.errorLab')"
-        :retry-label="t('states.retry')"
-        @retry="refresh()"
-      />
-    </AppSection>
+    <section class="site-lab-notes" aria-labelledby="lab-notes-title">
+      <p class="site-kicker">{{ t('portfolio.lab.notes') }}</p>
+      <h2 id="lab-notes-title" class="site-heading">{{ t('portfolio.lab.notes') }}</h2>
+      <div class="site-lab-notes__grid">
+        <article v-for="index in 3" :key="index" class="site-lab-note">
+          <span class="site-about-capability__index">0{{ index }}</span>
+          <h3>{{ t(`portfolio.lab.note${index}`) }}</h3>
+          <p>{{ t(`portfolio.lab.note${index}Copy`) }}</p>
+        </article>
+      </div>
+    </section>
 
-    <AppSection v-else-if="status === 'empty'" spacing="sm">
-      <EmptyState :hint="t('lab.emptyHint')" :message="t('lab.empty')" />
-    </AppSection>
-
-    <template v-else>
-      <AppSection
-        v-if="featured.length > 0"
-        id="featured-experiments"
-        labelled-by="featured-experiments-heading"
-        spacing="sm"
-      >
-        <div class="flex flex-col gap-10">
-          <AppSectionHeader
-            id="featured-experiments-heading"
-            :index="'01'"
-            :kicker="t('lab.featured')"
-            :title="t('lab.featuredExperiments')"
-          />
-
-          <div class="flex flex-col">
-            <LabItem
-              v-for="(experiment, index) in featured"
-              :key="experiment.id"
-              :experiment="experiment"
-              :index="index + 1"
-              variant="specimen"
-            />
-          </div>
-        </div>
-      </AppSection>
-
-      <AppSection
-        v-if="remaining.length > 0"
-        id="all-experiments"
-        labelled-by="all-experiments-heading"
-        spacing="sm"
-      >
-        <div class="flex flex-col gap-10">
-          <AppSectionHeader
-            id="all-experiments-heading"
-            :index="'02'"
-            :title="t('lab.allExperiments')"
-          />
-
-          <div class="flex flex-col">
-            <LabItem
-              v-for="(experiment, index) in remaining"
-              :key="experiment.id"
-              :experiment="experiment"
-              :index="featured.length + index + 1"
-            />
-          </div>
-        </div>
-      </AppSection>
-    </template>
+    <section class="site-dark-panel site-lab-status">
+      <div>
+        <p class="site-delivery__label">{{ t('portfolio.lab.statusLabel') }}</p>
+        <p>{{ t('portfolio.lab.statusCopy') }}</p>
+      </div>
+      <NuxtLink v-if="experiment" class="site-button site-button--primary" :to="`/lab/${experiment.slug}`">
+        {{ t('portfolio.lab.openRecord') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
+      </NuxtLink>
+      <NuxtLink v-else class="site-button site-button--primary" to="/contact">
+        {{ t('nav.contact') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
+      </NuxtLink>
+    </section>
   </div>
 </template>

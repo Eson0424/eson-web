@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AdminWorkListItem } from '~/services/admin-work.service'
 
-definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
+definePageMeta({ layout: 'admin', middleware: ['admin-auth', 'admin-content-legacy'] })
 
 const { t } = useI18n()
 const { query, items, meta, status, error, refresh, removeWork, resetFilters } = useAdminWorkList()

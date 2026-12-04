@@ -3,7 +3,7 @@
 **Project:** Eson_web  
 **Version:** 1.0  
 **Status:** Approved  
-**Last Updated:** 2026-09-13
+**Last Updated:** 2026-11-16
 
 ---
 
@@ -42,6 +42,37 @@ Local：
 http://localhost:3001/api/v1
 ```
 
+## 1.1 Knowledge Base Content Source
+
+业务内容的唯一事实源是 `ESON-Knowledge-Base/content`。构建时生成两个同版本快照：
+
+- Public 快照：`frontend/app/data/content.generated.ts`
+- Admin 快照：`backend/src/content/knowledge-content.generated.ts`
+
+Public 内容 API 只返回 `published + public`，并从 Public 快照读取：
+
+```text
+GET /api/v1/work
+GET /api/v1/work/:slug
+GET /api/v1/lab
+GET /api/v1/lab/:slug
+GET /api/v1/writing
+GET /api/v1/writing/:slug
+GET /api/v1/experience
+```
+
+Admin 统一内容源 API 必须同时经过 `JwtAuthGuard + AdminRoleGuard`：
+
+```text
+GET /api/v1/admin/knowledge-content/meta
+GET /api/v1/admin/knowledge-content/items
+GET /api/v1/admin/knowledge-content/items/:kind/:id
+```
+
+`meta` 返回 `contentVersion`、`generatedAt`、`sourceCommit`、`sourceDirty`、`schemaVersion` 和真实内容计数。`mode` 当前固定为 `read-only`；Admin 尚未具备安全的 Knowledge Base 写入通道。
+
+旧 `/api/v1/admin/works`、`/labs`、`/writings`、`/experiences` CRUD 端点保留用于迁移历史和兼容，但 Admin UI 不再使用其内容状态作为权威来源，且其变更不会进入 Public API。
+
 ---
 
 # 2. API Design Principles
@@ -69,7 +100,7 @@ API 必须遵循：
 - 将 password / passwordHash 返回给前端
 - 将内部异常直接暴露给客户端
 
-标准调用链：
+数据库型调用链（认证、消息、媒体和旧迁移 API）：
 
 ```text
 Controller
@@ -81,6 +112,18 @@ Service
 Prisma
    ↓
 PostgreSQL
+```
+
+知识库内容调用链：
+
+```text
+Controller
+   ↓
+DTO Validation
+   ↓
+KnowledgeContentService
+   ↓
+Generated snapshot (contentVersion)
 ```
 
 ---
@@ -1100,6 +1143,9 @@ GET /api/v1/writing/:slug
 ---
 
 ## 12.3 Admin Writing API
+
+> 旧 Admin Writing CRUD 仅保留迁移兼容。Admin 的文章浏览与状态读取使用
+> `/api/v1/admin/knowledge-content/*`，页面入口为 `/admin/content-source`。
 
 Writing Admin API 由 `JwtAuthGuard + AdminRoleGuard` 保护，请求/响应结构与 Work / Lab 一致（§10.3–§10.7、§11.1），
 差别只在资源路径与 Writing 自己的字段集合。

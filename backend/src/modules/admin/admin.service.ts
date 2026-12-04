@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service.js'
+import { KnowledgeContentService } from '../knowledge-content/knowledge-content.service.js'
 
 /**
  * Admin 统计（Phase 4-A Dashboard 的最小必要接口）。
@@ -10,44 +11,27 @@ import { PrismaService } from '../../prisma/prisma.service.js'
  */
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly knowledge: KnowledgeContentService,
+  ) {}
 
   async getStats() {
-    const [
-      publishedWorks,
-      draftWorks,
-      archivedWorks,
-      publishedLabs,
-      draftLabs,
-      archivedLabs,
-      publishedWritings,
-      draftWritings,
-      archivedWritings,
-      experiences,
-      unreadMessages,
-      totalMessages,
-      media,
-    ] = await Promise.all([
-      this.prisma.work.count({ where: { status: 'PUBLISHED' } }),
-      this.prisma.work.count({ where: { status: 'DRAFT' } }),
-      this.prisma.work.count({ where: { status: 'ARCHIVED' } }),
-      this.prisma.lab.count({ where: { status: 'PUBLISHED' } }),
-      this.prisma.lab.count({ where: { status: 'DRAFT' } }),
-      this.prisma.lab.count({ where: { status: 'ARCHIVED' } }),
-      this.prisma.writing.count({ where: { status: 'PUBLISHED' } }),
-      this.prisma.writing.count({ where: { status: 'DRAFT' } }),
-      this.prisma.writing.count({ where: { status: 'ARCHIVED' } }),
-      this.prisma.experience.count(),
+    const [unreadMessages, totalMessages, media] = await Promise.all([
       this.prisma.contactMessage.count({ where: { status: 'UNREAD' } }),
       this.prisma.contactMessage.count(),
       this.prisma.media.count(),
     ])
+    const content = this.knowledge.getDashboardCounts()
 
     return {
-      works: { published: publishedWorks, draft: draftWorks, archived: archivedWorks },
-      labs: { published: publishedLabs, draft: draftLabs, archived: archivedLabs },
-      writings: { published: publishedWritings, draft: draftWritings, archived: archivedWritings },
-      experiences: { total: experiences },
+      works: content.works,
+      labs: content.labs,
+      writings: content.writings,
+      experiences: content.experiences,
+      services: content.services,
+      profile: content.profile,
+      technology: content.technology,
       messages: { unread: unreadMessages, total: totalMessages },
       media: { total: media },
     }

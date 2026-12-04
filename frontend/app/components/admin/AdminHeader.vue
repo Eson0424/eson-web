@@ -5,7 +5,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <header class="sticky top-0 z-[var(--z-header)] border-b border-line bg-background/90 backdrop-blur-md">
+  <header class="sticky top-0 z-[var(--z-header)] border-b border-line bg-background">
     <div class="flex items-center justify-between gap-4 px-6 py-4">
       <button
         class="type-meta min-h-11 text-ink-secondary desktop:hidden"

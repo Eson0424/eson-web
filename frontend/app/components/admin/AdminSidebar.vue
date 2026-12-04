@@ -29,7 +29,10 @@ async function handleLogout() {
     "
   >
     <div class="flex items-center justify-between gap-4">
-      <p class="type-small font-semibold uppercase tracking-[0.18em] text-ink">ESON · Admin</p>
+      <div>
+        <p class="type-small font-semibold uppercase tracking-[0.18em] text-ink">ESON</p>
+        <p class="type-meta mt-1 text-ink-muted">OPERATIONS</p>
+      </div>
       <button
         v-if="isDrawer"
         class="type-meta text-ink-secondary hover:text-ink"
@@ -47,10 +50,10 @@ async function handleLogout() {
             :aria-current="isAdminNavItemActive(route.path, item) ? 'page' : undefined"
             :class="
               cn(
-                'type-small block rounded-sm px-3 py-2 transition-colors duration-[var(--duration-micro)]',
+                'type-meta block border-l-2 px-3 py-3 transition-colors duration-[var(--duration-micro)]',
                 isAdminNavItemActive(route.path, item)
-                  ? 'bg-surface text-ink'
-                  : 'text-ink-secondary hover:bg-surface/60 hover:text-ink',
+                  ? 'border-accent bg-surface text-acid'
+                  : 'border-transparent text-ink-secondary hover:bg-surface/60 hover:text-ink',
               )
             "
             :to="item.to"
@@ -63,7 +66,7 @@ async function handleLogout() {
     </nav>
 
     <div class="flex flex-col gap-3 border-t border-line pt-4">
-      <p class="type-meta text-ink-muted">{{ auth.user?.email ?? '' }}</p>
+      <p class="type-meta break-all text-ink-muted">{{ auth.user?.email ?? '' }}</p>
       <AppButton class="w-fit" variant="secondary" @click="handleLogout">
         {{ t('admin.nav.logout') }}
       </AppButton>

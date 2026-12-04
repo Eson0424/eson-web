@@ -847,6 +847,10 @@ API Base URL：
 
 # 17. Public API
 
+> **2026-11-16 content boundary:** Work / Lab / Writing / Experience Public API
+> reads the generated `published + public` Knowledge Base snapshot. PostgreSQL
+> content services remain legacy compatibility code and are not the Public source.
+
 主要公共 API：
 
 ```text
@@ -872,7 +876,17 @@ published
 
 状态的数据。
 
-Draft / Archived 数据不能通过 Public API 暴露。
+Draft / Archived / restricted 数据不能通过 Public API 暴露。
+
+Admin 统一内容源：
+
+```text
+GET /api/v1/admin/knowledge-content/meta
+GET /api/v1/admin/knowledge-content/items
+GET /api/v1/admin/knowledge-content/items/:kind/:id
+```
+
+这些端点必须同时经过 JWT 与 ADMIN role guard，读取部署镜像内的完整管理快照。
 
 ---
 
@@ -1875,10 +1889,15 @@ caddy      HTTPS 反向代理（80/443 唯一对外入口，见 §44.1）
           Frontend              API
            Nuxt                NestJS
              │                   │
+             ├──── public snapshot ──── management snapshot
+             │                   │
+             ▼                   ▼
+       Public pages       Admin content / API guards
+             │                   │
              └─────────┬─────────┘
                        │
                        ▼
-                  PostgreSQL
+       Operational data: PostgreSQL / media
                        │
                        ▼
                  Object Storage

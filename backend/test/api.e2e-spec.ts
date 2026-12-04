@@ -45,17 +45,17 @@ describeWithDatabase('Public API (e2e)', () => {
     const response = await request(app.getHttpServer()).get('/api/v1/work?pageSize=100').expect(200)
     const slugs = (response.body.data as Array<{ slug: string }>).map((item) => item.slug)
 
-    expect(slugs).not.toContain('draft-work')
-    expect(slugs).not.toContain('archived-work')
+    expect(slugs).toEqual(['eson-web', 'amazon-ai', 'amazon-us-marketplace'])
   })
 
-  it('falls back to zh-CN when the requested locale is missing', async () => {
+  it('falls back to zh-CN when the requested locale is unsupported', async () => {
     const response = await request(app.getHttpServer())
-      .get('/api/v1/work/design-system-toolkit?locale=en-US')
+      .get('/api/v1/work/amazon-ai')
+      .set('Accept-Language', 'fr-FR')
       .expect(200)
 
     expect(response.body.data.locale).toBe('zh-CN')
-    expect(response.body.data.localeFallback).toBe(true)
+    expect(response.body.data.localeFallback).toBe(false)
   })
 
   it('returns the error envelope with NOT_FOUND for an unknown slug', async () => {
@@ -89,11 +89,9 @@ describeWithDatabase('Public API (e2e)', () => {
     const list = await request(app.getHttpServer()).get('/api/v1/lab?pageSize=100').expect(200)
     const slugs = (list.body.data as Array<{ slug: string }>).map((item) => item.slug)
 
-    expect(slugs).toContain('agent-workflow-prototype')
-    expect(slugs).not.toContain('draft-lab')
-    expect(slugs).not.toContain('archived-lab')
+    expect(slugs).toEqual(['comfyui-aigc-workflow'])
 
-    await request(app.getHttpServer()).get('/api/v1/lab/draft-lab').expect(404)
+    await request(app.getHttpServer()).get('/api/v1/lab/does-not-exist').expect(404)
   })
 
   it('sorts writing by publishedAt DESC and hides non-published entries', async () => {
@@ -104,7 +102,8 @@ describeWithDatabase('Public API (e2e)', () => {
     const items = response.body.data as Array<{ slug: string; publishedAt: string }>
     const dates = items.map((item) => new Date(item.publishedAt).getTime())
 
-    expect(items.map((item) => item.slug)).not.toContain('draft-writing')
+    expect(items).toHaveLength(5)
+    expect(items.map((item) => item.slug)).toContain('why-i-built-eson-web')
     expect([...dates].sort((a, b) => b - a)).toEqual(dates)
   })
 
@@ -297,12 +296,45 @@ describeWithDatabase('Public API (e2e)', () => {
       expect(count).toBeGreaterThanOrEqual(0)
     }
 
-    // seed 至少有 4 published / 1 draft / 1 archived work
-    expect(stats.body.data.works.published).toBeGreaterThanOrEqual(4)
-    expect(stats.body.data.works.draft).toBeGreaterThanOrEqual(1)
-    expect(stats.body.data.works.archived).toBeGreaterThanOrEqual(1)
+    // Content counts now come from the generated Knowledge Base snapshot.
+    // Admin counts include published restricted content such as SSQ-Analysis.
+    expect(stats.body.data.works.published).toBe(4)
+    expect(stats.body.data.works.draft).toBe(0)
+    expect(stats.body.data.labs.published).toBe(1)
+    expect(stats.body.data.writings.published).toBe(5)
     expect(stats.body.data.messages.unread).toBeGreaterThanOrEqual(1)
-    expect(stats.body.data.experiences.total).toBeGreaterThan(0)
+    expect(stats.body.data.experiences.total).toBe(6)
+  })
+
+  it('exposes the same Knowledge Base version to Admin and marks it read-only', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@example.com', password: 'dev-only-password' })
+      .expect(200)
+    const authorization = `Bearer ${login.body.data.accessToken}`
+
+    const meta = await request(app.getHttpServer())
+      .get('/api/v1/admin/knowledge-content/meta')
+      .set('Authorization', authorization)
+      .expect(200)
+    const items = await request(app.getHttpServer())
+      .get('/api/v1/admin/knowledge-content/items?kind=writing&pageSize=100')
+      .set('Authorization', authorization)
+      .expect(200)
+
+    expect(meta.body.data.contentVersion).toMatch(/^[a-f0-9]{16}$/)
+    expect(meta.body.data.mode).toBe('read-only')
+    expect(meta.body.data.canonicalSource).toBe('ESON-Knowledge-Base/content')
+    expect(items.body.meta.total).toBe(10)
+    expect(items.body.data.every((item: { status: string }) => item.status === 'published')).toBe(true)
+  })
+
+  it('protects the Knowledge Base Admin API with JWT and ADMIN role', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/knowledge-content/meta')
+      .expect(401)
+
+    expect(response.body.error.code).toBe('UNAUTHORIZED')
   })
 
   it('logs out and clears the refresh cookie', async () => {

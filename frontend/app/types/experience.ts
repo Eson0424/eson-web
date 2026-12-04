@@ -22,6 +22,8 @@ export interface ExperienceSummary {
   startDate?: string
   /** ← Experience.end_date */
   endDate?: string | null
+  /** Knowledge Base display period (month precision) */
+  period?: string
   /** ← Experience.is_current */
   current?: boolean
   /** ← ExperienceTranslation.summary */

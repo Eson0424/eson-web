@@ -6,23 +6,14 @@ export interface AdminNavItem {
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'dashboard', to: '/admin' },
-  { key: 'work', to: '/admin/work' },
-  { key: 'lab', to: '/admin/lab' },
-  { key: 'writing', to: '/admin/writing' },
-  { key: 'experience', to: '/admin/experience' },
-  { key: 'categories', to: '/admin/categories' },
-  { key: 'tags', to: '/admin/tags' },
+  { key: 'contentSource', to: '/admin/content-source' },
   { key: 'media', to: '/admin/media' },
   { key: 'messages', to: '/admin/messages' },
   { key: 'settings', to: '/admin/settings' },
 ]
 
 /** 尚未实现的 Admin 页面（占位，不提供虚假业务数据） */
-export const ADMIN_PLACEHOLDER_ROUTES = [
-  '/admin/categories',
-  '/admin/tags',
-  '/admin/settings',
-]
+export const ADMIN_PLACEHOLDER_ROUTES = ['/admin/settings']
 
 export function isAdminNavItemActive(currentPath: string, item: AdminNavItem): boolean {
   if (item.to === '/admin') {

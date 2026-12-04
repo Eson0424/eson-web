@@ -1,36 +1,3 @@
-/* Layout foundation — docs/DESIGN.md §7（容器与栅格）、§8（间距）、§17（阅读宽度） */
-
-:root {
-  --page-padding: 1.25rem; /* Mobile 20px */
-  --grid-columns: 4; /* Mobile 4 列 */
-  --grid-gutter: 1rem;
-  --section-space: var(--spacing-section-sm);
-}
-
-@media (min-width: 40rem) {
-  :root {
-    --page-padding: 2rem; /* Tablet 32px */
-    --grid-columns: 8; /* Tablet 8 列 */
-    --grid-gutter: 1.5rem;
-    --section-space: var(--spacing-section-md);
-  }
-}
-
-@media (min-width: 64rem) {
-  :root {
-    --page-padding: 2.5rem; /* Desktop 40px */
-    --grid-columns: 12; /* Desktop 12 列 */
-    --section-space: var(--spacing-section-lg);
-  }
-}
-
-@media (min-width: 90rem) {
-  :root {
-    --page-padding: 4rem; /* Large desktop 64px */
-    --section-space: var(--spacing-section-xl);
-  }
-}
-
 @layer components {
   .container-page {
     margin-inline: auto;
@@ -39,36 +6,15 @@
     width: 100%;
   }
 
-  /* 12 / 8 / 4 列栅格（DESIGN §7.2）：默认不可见，仅作为布局骨架。 */
-  .grid-page {
-    column-gap: var(--grid-gutter);
-    display: grid;
-    grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
-  }
+  .grid-page { column-gap: var(--grid-gutter); display: grid; grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr)); }
+  .grid-full { grid-column: 1 / -1; }
+  .section-space { padding-block: var(--section-space); }
+  .section-space-sm { padding-block: 2rem; }
+  .hairline, .editorial-rule { border-top: 1px solid var(--color-line); }
+  .hairline-strong, .editorial-rule-strong { border-top: 1px solid var(--color-ink); }
 
-  .grid-full {
-    grid-column: 1 / -1;
-  }
-
-  .section-space {
-    padding-block: var(--section-space);
-  }
-
-  .section-space-sm {
-    padding-block: var(--spacing-section-sm);
-  }
-
-  .hairline {
-    border-top: 1px solid var(--color-line);
-  }
-
-  .hairline-strong {
-    border-top: 1px solid var(--color-line-strong);
-  }
-
-  /* 跳转到主要内容：默认视觉隐藏，获得焦点时出现在页面左上角。 */
   .skip-link {
-    background-color: var(--color-accent-strong);
+    background: #b34732;
     color: #fff;
     left: var(--page-padding);
     padding: 0.75rem 1rem;
@@ -79,33 +25,99 @@
     z-index: var(--z-toast);
   }
 
-  /* 任何获得焦点的方式都必须让跳转链接可见（WCAG 2.4.7）。 */
-  .skip-link:focus {
-    transform: translateY(0);
+  .skip-link:focus { transform: translateY(0); }
+
+  .surface-ink {
+    --color-background: #1b292b;
+    --color-background-secondary: #263638;
+    --color-surface: #263638;
+    --color-surface-elevated: #344346;
+    --color-ink: #f2f4f1;
+    --color-ink-soft: #e7ece8;
+    --color-ink-secondary: #b7c5c0;
+    --color-ink-muted: #b7c5c0;
+    --color-ink-contrast: #1b292b;
+    --color-line: #536263;
+    --color-line-strong: #b7c5c0;
+    --color-acid: #cf9b8d;
+    --color-accent: #b34732;
+    --color-accent-contrast: #ffffff;
+    --color-accent-text: #cf9b8d;
+    --color-text-primary: #f2f4f1;
+    --color-text-secondary: #b7c5c0;
+    --color-text-muted: #b7c5c0;
+    --color-text-accent: #cf9b8d;
+    --color-background-primary: #1b292b;
+    --color-border-primary: #536263;
+    --color-accent-primary: #b34732;
+    background: #1b292b;
+    color: #f2f4f1;
+    color-scheme: dark;
   }
+
+  .surface-paper {
+    --color-background: #f2f4f1;
+    --color-background-secondary: #fafbf8;
+    --color-surface: #fafbf8;
+    --color-surface-elevated: #ffffff;
+    --color-ink: #1e2b2d;
+    --color-ink-soft: #263638;
+    --color-ink-secondary: #536263;
+    --color-ink-muted: #536263;
+    --color-ink-contrast: #ffffff;
+    --color-line: #d7deda;
+    --color-line-strong: #536263;
+    --color-acid: #b34732;
+    --color-accent: #b34732;
+    --color-accent-contrast: #ffffff;
+    --color-accent-text: #a23b28;
+    --color-text-primary: #1e2b2d;
+    --color-text-secondary: #536263;
+    --color-text-muted: #536263;
+    --color-text-accent: #a23b28;
+    --color-background-primary: #f2f4f1;
+    --color-border-primary: #d7deda;
+    --color-accent-primary: #b34732;
+    background: #f2f4f1;
+    color: #1e2b2d;
+    color-scheme: light;
+  }
+
+  .form-field {
+    background: #fafbf8;
+    border: 1px solid #d7deda;
+    color: #1e2b2d;
+    transition: border-color var(--duration-micro) var(--ease-out), background-color var(--duration-micro) var(--ease-out);
+  }
+
+  .form-field::placeholder { color: #536263; opacity: 0.78; }
+  .form-field:focus-visible { border-color: #b34732; outline: 2px solid #b34732; outline-offset: 2px; }
+  .form-field[aria-invalid='true'] { border-color: #9e3b29; outline-color: #9e3b29; }
+
+  .image-frame { background: #fafbf8; overflow: hidden; }
+  .image-frame img { height: 100%; object-fit: cover; transition: transform var(--duration-content) var(--ease-out); width: 100%; }
+  .image-frame:hover img { transform: scale(1.015); }
+  .focus-ring { outline: 2px solid #b34732; outline-offset: 3px; }
 }
 
-/* 栅格跨度助手：仅在 desktop 断点以上生效，移动端始终单列。 */
-@media (min-width: 40rem) {
-  @layer components {
-    .col-span-tablet-half {
-      grid-column: span 4 / span 4;
-    }
-  }
+@layer utilities {
+  .text-primary { color: var(--color-text-primary); }
+  .text-secondary { color: var(--color-text-secondary); }
+  .text-muted { color: var(--color-text-muted); }
+  .text-accent { color: var(--color-text-accent); }
+  .bg-primary { background: var(--color-background-primary); }
+  .border-primary { border-color: var(--color-border-primary); }
+  .bg-accent-primary { background: var(--color-accent-primary); }
+}
+
+@media (min-width: 48rem) {
+  @layer components { .col-span-tablet-half { grid-column: span 4 / span 4; } }
 }
 
 @media (min-width: 64rem) {
   @layer components {
-    .col-span-desktop-half {
-      grid-column: span 6 / span 6;
-    }
-
-    .col-span-desktop-third {
-      grid-column: span 4 / span 4;
-    }
-
-    .col-span-desktop-two-thirds {
-      grid-column: span 8 / span 8;
-    }
+    .col-span-desktop-half { grid-column: span 6 / span 6; }
+    .col-span-desktop-third { grid-column: span 4 / span 4; }
+    .col-span-desktop-two-thirds { grid-column: span 8 / span 8; }
   }
 }

@@ -4,7 +4,6 @@ import type { ContactFormStatus } from '~/types/contact'
 const { status, integrationNote } = defineProps<{
   status: ContactFormStatus
   integrationNote: string
-  /** 提交失败时的稳定错误码（来自 API envelope） */
   errorCode?: string | null
 }>()
 
@@ -19,7 +18,7 @@ const STATUS_CONFIG = {
 } as const
 
 const config = computed(() => STATUS_CONFIG[status])
-const isAlert = computed(() => status === 'invalid')
+const isAlert = computed(() => status === 'invalid' || status === 'error')
 </script>
 
 <template>
@@ -27,18 +26,16 @@ const isAlert = computed(() => status === 'invalid')
     :aria-live="isAlert ? 'assertive' : 'polite'"
     :class="
       cn(
-        'flex flex-col gap-2 rounded-md border p-5',
-        isAlert ? 'border-status-busy/60 bg-status-busy/5' : 'border-line bg-surface/40',
+        'border-l-2 px-4 py-2',
+        isAlert ? 'border-accent bg-accent-soft/60' : 'border-line bg-background-secondary/50',
       )
     "
     :role="isAlert ? 'alert' : 'status'"
   >
     <p class="type-small text-ink">
-      <span aria-hidden="true" class="mr-2 text-ink-muted">{{ config.marker }}</span>
+      <span aria-hidden="true" class="mr-2 font-mono text-accent">{{ config.marker }}</span>
       {{ t(config.messageKey) }}
     </p>
-
-    <!-- 集成说明包含接口路径等技术字符串，不能使用会转成大写的 type-meta -->
-    <p class="type-small text-ink-muted">{{ integrationNote }}</p>
+    <p v-if="status === 'idle'" class="type-small mt-1 pl-5 text-ink-muted">{{ integrationNote }}</p>
   </div>
 </template>

@@ -29,16 +29,21 @@ const FAVICON_SVG = join(PUBLIC_DIR, 'favicon.svg')
 
 /* ── 设计令牌（与 app/assets/css/tokens.css 保持一致）────────────── */
 const COLOR = {
-  background: '#07080C',
-  surface: '#0B0D12',
-  surfaceElevated: '#141820',
-  textPrimary: '#F2F4F7',
-  textSecondary: '#A7ADB8',
-  textMuted: '#6E7582',
-  accent: '#3D6BFF',
+  background: '#07090A',
+  surface: '#121719',
+  surfaceElevated: '#191F21',
+  textPrimary: '#F2F0E9',
+  textSecondary: '#A7AEA9',
+  textMuted: '#7F8A84',
+  accent: '#D9FF57',
+  ember: '#FF6A3D',
+  iconBackground: '#07090A',
+  iconForeground: '#F2F0E9',
 }
 
-const FONT_STACK = "Segoe UI, Inter, 'Noto Sans', system-ui, -apple-system, sans-serif"
+const FONT_STACK = "'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
+const DISPLAY_FONT_STACK = "'Space Grotesk', 'Noto Sans SC', 'Microsoft YaHei', sans-serif"
+const MONO_FONT_STACK = "'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace"
 
 /** 方括号标签用的大写字距（DESIGN §6） */
 const LABEL_TRACKING = '0.24em'
@@ -115,34 +120,27 @@ svg{display:block;width:${width}px;height:${height}px}
 }
 
 /**
- * 图标用 mark：纯矢量 E（不依赖字体），中间一笔用品牌蓝。
+ * 图标用 mark：纯矢量 E（不依赖字体），中间一笔用钴蓝信号色。
  * keepSquare 版本去掉圆角与透明背景，用于 apple-touch-icon。
  */
 function markSvg({ size, rounded }) {
   const radius = rounded ? 96 : 0
   const surfaceLayer = rounded
-    ? `<rect width="${size}" height="${size}" rx="${radius}" fill="url(#surface)"/>`
-    : `<rect width="${size}" height="${size}" fill="${COLOR.background}"/>
-  <rect width="${size}" height="${size}" fill="url(#surface)"/>`
+    ? `<rect width="${size}" height="${size}" rx="${radius}" fill="${COLOR.iconBackground}"/>`
+    : `<rect width="${size}" height="${size}" fill="${COLOR.iconBackground}"/>`
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" role="img" aria-label="ESON" text-rendering="geometricPrecision">
-  <defs>
-    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${COLOR.surfaceElevated}"/>
-      <stop offset="1" stop-color="${COLOR.background}"/>
-    </linearGradient>
-  </defs>
   ${surfaceLayer}
   ${
     rounded
-      ? `<rect x="1.5" y="1.5" width="509" height="509" rx="94.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="3"/>`
+      ? `<rect x="1.5" y="1.5" width="509" height="509" rx="94.5" fill="none" stroke="#F2F0E9" stroke-opacity="0.18" stroke-width="3"/>`
       : ''
   }
   <g>
-    <rect x="128" y="128" width="64" height="256" fill="${COLOR.textPrimary}"/>
-    <rect x="128" y="128" width="256" height="64" fill="${COLOR.textPrimary}"/>
+    <rect x="128" y="128" width="64" height="256" fill="${COLOR.iconForeground}"/>
+    <rect x="128" y="128" width="256" height="64" fill="${COLOR.iconForeground}"/>
     <rect x="128" y="224" width="208" height="64" fill="${COLOR.accent}"/>
-    <rect x="128" y="320" width="256" height="64" fill="${COLOR.textPrimary}"/>
+    <rect x="128" y="320" width="256" height="64" fill="${COLOR.iconForeground}"/>
   </g>
 </svg>
 `
@@ -151,41 +149,18 @@ function markSvg({ size, rounded }) {
 /** 1200×630 默认社交分享图 */
 function ogImageSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" text-rendering="geometricPrecision">
-  <defs>
-    <radialGradient id="ambient" cx="0.78" cy="0.12" r="0.85">
-      <stop offset="0" stop-color="${COLOR.accent}" stop-opacity="0.22"/>
-      <stop offset="0.55" stop-color="${COLOR.accent}" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="${COLOR.accent}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${COLOR.surface}"/>
-      <stop offset="0.76" stop-color="${COLOR.background}"/>
-    </linearGradient>
-    <pattern id="grid" width="96" height="96" patternUnits="userSpaceOnUse">
-      <path d="M96 0H0V96" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
-    </pattern>
-    <radialGradient id="gridMask" cx="0.62" cy="0.18" r="0.75">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.76" stop-color="#000000"/>
-    </radialGradient>
-    <mask id="gridReveal">
-      <rect width="1200" height="630" fill="url(#gridMask)"/>
-    </mask>
-  </defs>
+  <rect width="1200" height="630" fill="${COLOR.background}"/>
+  <rect x="0" y="0" width="1200" height="10" fill="${COLOR.accent}"/>
 
-  <rect width="1200" height="630" fill="url(#base)"/>
-  <rect width="1200" height="630" fill="url(#grid)" mask="url(#gridReveal)"/>
-  <rect width="1200" height="630" fill="url(#ambient)"/>
+  <text x="96" y="150" font-family="${MONO_FONT_STACK}" font-size="20" letter-spacing="${LABEL_TRACKING}" fill="${COLOR.accent}">ESON / SIGNAL LEDGER 2026</text>
 
-  <text x="96" y="150" font-family="${FONT_STACK}" font-size="22" letter-spacing="${LABEL_TRACKING}" fill="${COLOR.textSecondary}">[ PORTFOLIO ]</text>
+  <text x="92" y="336" font-family="${DISPLAY_FONT_STACK}" font-size="176" font-weight="600" letter-spacing="-0.055em" fill="${COLOR.textPrimary}">ESON</text>
 
-  <text x="92" y="332" font-family="${FONT_STACK}" font-size="172" font-weight="700" letter-spacing="0.01em" fill="${COLOR.textPrimary}">ESON</text>
+  <rect x="96" y="376" width="56" height="7" fill="${COLOR.ember}"/>
 
-  <rect x="96" y="376" width="104" height="6" fill="${COLOR.accent}"/>
+  <text x="96" y="462" font-family="${DISPLAY_FONT_STACK}" font-size="46" font-weight="600" letter-spacing="-0.02em" fill="${COLOR.textPrimary}">From interface to product.</text>
 
-  <text x="96" y="462" font-family="${FONT_STACK}" font-size="42" font-weight="600" letter-spacing="0.1em" fill="${COLOR.textPrimary}">SOFTWARE ENGINEER &amp; BUILDER</text>
-
-  <text x="96" y="524" font-family="${FONT_STACK}" font-size="26" fill="${COLOR.textMuted}">I build digital products, AI systems and interactive experiences.</text>
+  <text x="96" y="524" font-family="${FONT_STACK}" font-size="25" fill="${COLOR.textMuted}">Digital products, AI workflows and evidence from real work.</text>
 
   <text x="1104" y="560" text-anchor="end" font-family="${FONT_STACK}" font-size="24" letter-spacing="0.08em" fill="${COLOR.textMuted}">esonji.cn</text>
 

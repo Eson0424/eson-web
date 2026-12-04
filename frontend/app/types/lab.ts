@@ -34,7 +34,7 @@ export interface LabSection {
 export interface LabGalleryItem {
   id: string
   caption: string
-  /** ← Media；暂无真实素材时留空，由 PlaceholderVisual 渲染 */
+  /** Optional real cover media retained from the local content source. */
   media?: MediaRef
 }
 

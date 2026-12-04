@@ -14,6 +14,12 @@
 
 本文档定义 Eson_web V1 的数据库架构。
 
+> **2026-11-16 内容源边界：** `ESON-Knowledge-Base/content` 是 Admin、网站和
+> 小程序业务内容的唯一事实源。PostgreSQL 中的 Work / Lab / Writing /
+> Experience / Category / Tag 内容表继续保留，用于迁移历史、事务兼容和旧 API
+> 回归；它们不再决定 Public 页面、Public 内容 API 或统一 Admin 内容源的状态。
+> 用户、凭证、联系消息、媒体文件与运维设置仍保存在 PostgreSQL。
+
 数据库负责保存：
 
 - 管理员

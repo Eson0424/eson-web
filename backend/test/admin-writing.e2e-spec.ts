@@ -120,7 +120,7 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
     await api().get(`/api/v1/writing/${slug}`).expect(404)
   })
 
-  it('publishes the article and returns the Markdown body to the Public API unchanged', async () => {
+  it('keeps database writing approval isolated from the Knowledge Base Public API', async () => {
     const slug = uniqueSlug('e2e-writing-published')
     const created = await createWriting({
       slug,
@@ -137,19 +137,10 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
     expect(published.status).toBe(200)
     expect(published.body.data.publishedAt).toBeTruthy()
 
-    const publicDetail = await api().get(`/api/v1/writing/${slug}?locale=zh-CN`).expect(200)
-
-    expect(publicDetail.body.data.title).toBe('E2E 发布文章')
-    expect(publicDetail.body.data.excerpt).toBe('摘要')
-    // Public API 必须拿到同一份 Markdown 原文
-    expect(publicDetail.body.data.content).toBe(MARKDOWN)
-    expect(publicDetail.body.data.content).toContain('# Heading')
-    expect(publicDetail.body.data.content).toContain('**bold**')
-    expect(publicDetail.body.data.content).toContain('- item one')
-    expect(publicDetail.body.data.content).toContain('const hello = "world"')
+    await api().get(`/api/v1/writing/${slug}?locale=zh-CN`).expect(404)
   })
 
-  it('updates the Markdown body and returns it unchanged', async () => {
+  it('keeps database Markdown edits isolated from the Public API', async () => {
     const slug = uniqueSlug('e2e-writing-update')
     const created = await createWriting({
       slug,
@@ -166,12 +157,10 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
     expect(updated.body.data.translations[0].content).toBe(nextMarkdown)
     expect(updated.body.data.translations[0].excerpt).toBe('新摘要')
 
-    const publicDetail = await api().get(`/api/v1/writing/${slug}`).expect(200)
-
-    expect(publicDetail.body.data.content).toBe(nextMarkdown)
+    await api().get(`/api/v1/writing/${slug}`).expect(404)
   })
 
-  it('hides the article again after PUBLISHED → DRAFT and PUBLISHED → ARCHIVED', async () => {
+  it('does not let database writing status override the Knowledge Base', async () => {
     const slug = uniqueSlug('e2e-writing-unpublish')
     const created = await createWriting({
       slug,
@@ -179,13 +168,13 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
       translations: [{ locale: 'zh-CN', title: '状态文章' }],
     })
 
-    await api().get(`/api/v1/writing/${slug}`).expect(200)
+    await api().get(`/api/v1/writing/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/writings/${created.body.data.id}`).send({ status: 'DRAFT' }).expect(200)
     await api().get(`/api/v1/writing/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/writings/${created.body.data.id}`).send({ status: 'PUBLISHED' }).expect(200)
-    await api().get(`/api/v1/writing/${slug}`).expect(200)
+    await api().get(`/api/v1/writing/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/writings/${created.body.data.id}`)
       .send({ status: 'ARCHIVED' })
@@ -193,7 +182,7 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
     await api().get(`/api/v1/writing/${slug}`).expect(404)
   })
 
-  it('falls back to zh-CN when the requested locale translation is missing', async () => {
+  it('does not expose database-only writing fallback content', async () => {
     const slug = uniqueSlug('e2e-writing-fallback')
 
     await createWriting({
@@ -202,11 +191,7 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
       translations: [{ locale: 'zh-CN', title: '仅中文文章' }],
     })
 
-    const response = await api().get(`/api/v1/writing/${slug}?locale=en-US`).expect(200)
-
-    expect(response.body.data.locale).toBe('zh-CN')
-    expect(response.body.data.localeFallback).toBe(true)
-    expect(response.body.data.title).toBe('仅中文文章')
+    await api().get(`/api/v1/writing/${slug}?locale=en-US`).expect(404)
   })
 
   it('supports status / featured / search / category / tag filters, pagination and sort whitelist', async () => {
@@ -362,7 +347,7 @@ describeWithDatabase('Admin Writing CMS (e2e)', () => {
       categoryIds: [categoryId],
     })
 
-    await api().get(`/api/v1/writing/${slug}`).expect(200)
+    await api().get(`/api/v1/writing/${slug}`).expect(404)
 
     const deleted = await asAdmin('delete', `/api/v1/admin/writings/${created.body.data.id}`).expect(200)
 

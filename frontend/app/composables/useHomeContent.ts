@@ -1,22 +1,15 @@
-import { HOME_CONTENT } from '../data/home'
-import { DEFAULT_LOCALE, type AppLocale } from '../types/locale'
 import type { HomeContent } from '../types/content'
 
 /**
- * 首页内容入口（Phase 2B）。
+ * 首页品牌与章节文案入口。
  *
- * 当前返回静态占位内容；接入真实 API 时替换此处的数据来源即可，
- * Section / Component 层不需要改动（docs/API.md、AGENTS §11）。
- * 语言缺失时回退 zh-CN（AGENTS §9）。
+ * 品牌文案来自 ESON Knowledge Base 生成快照；
+ * Work / Lab / Writing / Experience 条目由 useHomeSections() 从同一快照加载。
+ * 语言缺失时回退 zh-CN。
  */
 export function useHomeContent() {
-  const { locale } = useI18n()
-
-  const content = computed<HomeContent>(() => {
-    const current = locale.value as AppLocale
-
-    return HOME_CONTENT[current] ?? HOME_CONTENT[DEFAULT_LOCALE]
-  })
+  const generated = useGeneratedContent()
+  const content = computed<HomeContent>(() => generated.value.home)
 
   return { content }
 }
@@ -25,8 +18,7 @@ export function useHomeContent() {
 const HOME_SECTION_LIMIT = 3
 
 /**
- * 首页内容区块状态：文案（标题/lede/编号）来自本地编辑内容，
- * 条目来自真实 API（work / lab / writing / experience composables）。
+ * 首页内容区块状态：文案与条目均来自资料库生成的统一内容快照。
  */
 export function useHomeSections() {
   const { content } = useHomeContent()

@@ -36,7 +36,7 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <div class="flex min-h-dvh bg-background text-ink">
+  <div class="surface-ink flex min-h-dvh bg-background text-ink">
     <a class="skip-link type-small" href="#admin-main">{{ t('a11y.skipToContent') }}</a>
 
     <AdminSidebar class="hidden desktop:flex" />
@@ -53,7 +53,7 @@ onScopeDispose(() => {
       <div
         v-if="isNavOpen"
         aria-modal="true"
-        class="fixed inset-0 z-[var(--z-overlay)] flex bg-background/80 backdrop-blur-sm desktop:hidden"
+        class="fixed inset-0 z-[var(--z-overlay)] flex bg-background desktop:hidden"
         role="dialog"
         tabindex="-1"
         @keydown="handleKeydown"

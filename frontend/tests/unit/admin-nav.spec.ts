@@ -5,12 +5,7 @@ import { ADMIN_NAV_ITEMS, ADMIN_PLACEHOLDER_ROUTES, isAdminNavItemActive } from 
 
 const APPROVED_ROUTES = [
   '/admin',
-  '/admin/work',
-  '/admin/lab',
-  '/admin/writing',
-  '/admin/experience',
-  '/admin/categories',
-  '/admin/tags',
+  '/admin/content-source',
   '/admin/media',
   '/admin/messages',
   '/admin/settings',
@@ -26,13 +21,10 @@ describe('admin navigation', () => {
   })
 
   it('marks every not-yet-implemented module as a placeholder route', () => {
-    // 已实现：Work / Lab / Writing / Experience / Media / Messages
+    // 已实现：统一内容源、Media、Messages
     const implemented = [
       '/admin',
-      '/admin/work',
-      '/admin/lab',
-      '/admin/writing',
-      '/admin/experience',
+      '/admin/content-source',
       '/admin/media',
       '/admin/messages',
     ]
@@ -54,10 +46,10 @@ describe('admin navigation', () => {
   })
 
   it('keeps the module entry active on nested routes', () => {
-    const work = ADMIN_NAV_ITEMS.find((item) => item.to === '/admin/work')!
+    const contentSource = ADMIN_NAV_ITEMS.find((item) => item.to === '/admin/content-source')!
 
-    expect(isAdminNavItemActive('/admin/work', work)).toBe(true)
-    expect(isAdminNavItemActive('/admin/work/eson-web', work)).toBe(true)
-    expect(isAdminNavItemActive('/admin/lab', work)).toBe(false)
+    expect(isAdminNavItemActive('/admin/content-source', contentSource)).toBe(true)
+    expect(isAdminNavItemActive('/admin/content-source/writing', contentSource)).toBe(true)
+    expect(isAdminNavItemActive('/admin/work', contentSource)).toBe(false)
   })
 })

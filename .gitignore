@@ -71,6 +71,3 @@ logs/
 # 注意：规则锚定到仓库根目录 —— 写成 `data/` 会同时匹配 frontend/app/data/，
 # 那是前端源码目录，必须继续被 Git 跟踪。
 /data/
-
-# 内部开发流程文件（不属于产物）
-AGENTS.md

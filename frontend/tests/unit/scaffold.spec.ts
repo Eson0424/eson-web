@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest'
 import enUS from '../../i18n/locales/en-US.json'
 import zhCN from '../../i18n/locales/zh-CN.json'
 import packageJson from '../../package.json'
+import homePage from '../../app/pages/index.vue?raw'
 
-// Phase 1 只验证工程骨架约定，不测试尚未实现的业务功能。
+// Keep the implemented public home aligned with the generated local content source.
 
 const REQUIRED_DEPENDENCIES = [
   '@nuxtjs/i18n',
   '@pinia/nuxt',
-  'gsap',
-  'lenis',
   'nuxt',
   'pinia',
   'vue',
@@ -47,5 +46,22 @@ describe('frontend stack', () => {
     expect(Object.keys(packageJson.devDependencies)).toEqual(
       expect.arrayContaining(['tailwindcss', 'typescript', 'vitest']),
     )
+  })
+})
+
+describe('home page structure', () => {
+  it('uses the Penpot hero and reads project, lab, experience and capabilities from local content', () => {
+    expect(homePage).toContain('site-home-hero')
+    expect(homePage).toContain("useWorkList()")
+    expect(homePage).toContain("useLabList()")
+    expect(homePage).toContain("useExperienceList()")
+    expect(homePage).toContain("useAboutContent()")
+    expect(homePage).toContain("t('portfolio.home.title')")
+  })
+
+  it('presents project evidence before secondary home sections', () => {
+    expect(homePage.indexOf('site-home-featured')).toBeGreaterThan(homePage.indexOf('site-home-hero'))
+    expect(homePage.indexOf('site-home-featured')).toBeLessThan(homePage.indexOf('site-practice'))
+    expect(homePage).toContain('`/work/${featured.slug}`')
   })
 })

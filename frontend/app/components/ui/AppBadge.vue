@@ -11,10 +11,10 @@ const {
 }>()
 
 const TONE_CLASSES = {
-  neutral: 'border-line bg-surface text-ink-secondary',
+  neutral: 'border-line bg-surface text-secondary',
   accent: 'border-transparent bg-accent-soft text-accent-text',
-  muted: 'border-transparent bg-transparent text-ink-muted',
-  outline: 'border-line-strong bg-transparent text-ink',
+  muted: 'border-transparent bg-transparent text-muted',
+  outline: 'border-line-strong bg-transparent text-primary',
 } as const
 
 const SIZE_CLASSES = {

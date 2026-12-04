@@ -2,9 +2,7 @@
 
 个人品牌与技术作品网站（品牌：**ESON**）。
 
-当前处于 **Phase 4-F.7：文档同步**（4-F.6.2 已完成）。项目已包含完整的 Public 站点、Admin CMS、认证、数据库（25 张业务表）、媒体上传与管理、Public Cover 与 Public Gallery。
-
-> 本轮为文档同步阶段：只更新文档，不修改任何应用代码或数据结构。
+当前处于 **统一内容源生产迭代**。项目已包含完整的 Public 站点、Admin CMS、认证、数据库（25 张业务表）、媒体上传与管理、Public Cover 与 Public Gallery；Public 业务内容由 `ESON-Knowledge-Base` 生成快照驱动，Admin、联系表单与既有后端能力继续保留。
 
 ---
 
@@ -14,14 +12,16 @@
 Eson_web/
 ├── frontend/            Nuxt 4 + Vue 3 + TypeScript
 ├── backend/             NestJS 12 + Prisma + PostgreSQL
-├── docker/              本地开发镜像骨架（未验证）
-├── docs/                项目文档（PRD / DESIGN / ARCHITECTURE / DATABASE / API）
+├── docker/              前后端镜像、Caddy 与备份/恢复脚本
+├── docs/                项目文档（PRD / DESIGN / ARCHITECTURE / API / DATABASE / RECOVERY / DEPLOY）
+├── docs/development/    项目级开发流程 / 质量门禁 / 角色 / 安全规范
+├── templates/           开发任务 / 代码审查 / 交付报告模板
 ├── tests/               跨端测试（占位，后续阶段使用）
 ├── docker-compose.yml   本地基础设施：PostgreSQL（必需）+ MinIO（可选 / 当前未使用）
 ├── pnpm-workspace.yaml  pnpm workspace 配置
 ├── package.json         workspace 根配置（固定 pnpm 版本）
 ├── .env.example         环境变量模板
-└── AGENTS.md            项目协作规则
+└── AGENTS.md            项目级 Codex 规则入口
 ```
 
 Frontend 与 Backend 均包含 Public 与 Admin 两侧实现（`frontend/app/pages/**`、`backend/src/modules/**`）。
@@ -32,7 +32,7 @@ Frontend 与 Backend 均包含 Public 与 Admin 两侧实现（`frontend/app/pag
 
 | 层 | 技术 |
 |---|---|
-| Frontend | Nuxt、Vue 3、TypeScript、Pinia（@pinia/nuxt）、@nuxtjs/i18n、Tailwind CSS、GSAP、Lenis |
+| Frontend | Nuxt、Vue 3、TypeScript、Pinia（@pinia/nuxt）、@nuxtjs/i18n、Tailwind CSS |
 | Backend | NestJS、TypeScript、@nestjs/config、@nestjs/swagger、@nestjs/jwt、@nestjs/throttler、class-validator、argon2、helmet、pino |
 | Database | PostgreSQL + Prisma |
 | API | REST `/api/v1`，Admin API 位于 `/api/v1/admin/*` |
@@ -80,6 +80,17 @@ pnpm --filter frontend test       # Vitest
 
 API 地址通过运行时配置读取：本地默认 `http://localhost:3001/api/v1`，可用 `NUXT_PUBLIC_API_BASE` 覆盖。
 
+Admin、Public API 与页面的业务内容均由 Knowledge Base 生成：
+
+```text
+ESON-Knowledge-Base/content
+  -> 公开快照 -> frontend/app/data/content.generated.ts -> Public 页面 / API / sitemap
+  -> 管理快照 -> backend/src/content/knowledge-content.generated.ts
+                 -> JWT + ADMIN protected Admin API -> /admin/content-source
+```
+
+更新方式与失败保护见 [docs/CONTENT-PIPELINE.md](docs/CONTENT-PIPELINE.md)。生成文件禁止手工编辑。PostgreSQL 内容表是历史迁移数据，不是 Public 或 Admin 的权威内容源。联系表单仍使用 `POST /api/v1/contact`，消息与媒体仍使用数据库。
+
 当前路由：
 
 ```text
@@ -90,7 +101,7 @@ API 地址通过运行时配置读取：本地默认 `http://localhost:3001/api/
 /lab/:slug      Lab 实验记录（Overview → Observations + Gallery（已实现）+ Next experiment）
 /writing        Writing 列表（Latest + All writing，编辑式列表）
 /writing/:slug  Writing 文章页（Article header → Content → Tags / Related / Prev / Next）
-/experience     职业轨迹（占位时间线，真实经历接入后显示）
+/experience     职业轨迹（Knowledge Base 真实经历）
 /about          个人品牌页（Profile / Engineering philosophy / Capabilities / Current focus / CTA）
 /contact        联系页（渠道状态 + 表单，已接入 `POST /api/v1/contact`）
 /design-system  Design System 内部预览（noindex，非公开页面）
@@ -102,10 +113,11 @@ Admin 路由（`/admin/**` 为 CSR，`ssr: false`）：
 ```text
 /admin/login     登录
 /admin           概览（Dashboard）
-/admin/work      Work CMS（列表 / 新建 / 编辑）
-/admin/lab       Lab CMS（列表 / 新建 / 编辑）
-/admin/writing   Writing CMS（列表 / 新建 / 编辑）
-/admin/experience Experience CMS（列表 / 新建 / 编辑）
+/admin/content-source  统一内容源（只读、版本、状态、详情）
+/admin/work      旧路由，跳转统一内容源
+/admin/lab       旧路由，跳转统一内容源
+/admin/writing   旧路由，跳转统一内容源
+/admin/experience 旧路由，跳转统一内容源
 /admin/media     媒体库（上传 / 编辑 alt / 删除）
 /admin/categories、/admin/tags、/admin/messages、/admin/settings  占位页
 ```
@@ -320,14 +332,20 @@ pnpm --filter backend prisma:generate
 
 | 文档 | 作用 |
 |---|---|
+| [AGENTS.md](AGENTS.md) | 项目级 Codex 规则入口、目录边界、授权与完成标准 |
+| [docs/development/README.md](docs/development/README.md) | 开发治理、环境、命令、模块、API、数据库、安全、测试与发布文档总索引 |
+| [docs/development/WORKFLOW.md](docs/development/WORKFLOW.md) | 需求调查到交付的完整开发闭环 |
+| [docs/development/QUALITY-GATES.md](docs/development/QUALITY-GATES.md) | 类型检查、测试、构建、API 与数据库质量门禁 |
+| [docs/development/ROLES.md](docs/development/ROLES.md) | 产品、技术、前后端、测试、审查与协调角色 |
+| [docs/development/CHANGE-SAFETY.md](docs/development/CHANGE-SAFETY.md) | 工作区、凭据、数据库和高风险操作保护 |
 | [docs/PRD.md](docs/PRD.md) | 产品需求、信息架构、页面与功能范围 |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉方向、设计系统、动效与响应式规范 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统架构、模块边界、认证、部署 |
 | [docs/DATABASE.md](docs/DATABASE.md) | 数据模型（25 张表）、索引、约束、迁移策略 |
 | [docs/API.md](docs/API.md) | API Contract、响应封装、错误码、端点 |
 | [docs/RECOVERY.md](docs/RECOVERY.md) | 备份与灾难恢复 Runbook（备份/校验/恢复/一致性/RPO/RTO/清单） |
-| docs/QA.md | 后续阶段文档（尚未创建） |
-| docs/DEPLOYMENT.md | 后续阶段文档（尚未创建） |
+| [docs/DEPLOY_V1.2.0.md](docs/DEPLOY_V1.2.0.md) | 版本部署 Runbook（生产检查、迁移、Smoke Test 与回滚） |
+| [tests/README.md](tests/README.md) | 跨端、前端单测与后端 e2e 的目录说明 |
 
 ---
 
@@ -371,4 +389,4 @@ Phase 5-H+  offsite 备份落地、定时调度、CI/CD、公网部署（真实�
 
 已完成：Git 仓库（`main`）、pnpm workspace、Design System 与 UI primitives、Public 全站（首页 / Work / Lab / Writing / Experience / About / Contact）、Admin（认证 / Dashboard / Work / Lab / Writing / Experience CMS / 媒体库）、PostgreSQL + Prisma（25 张业务表、1 个 migration）、完整 REST API、媒体上传与选择、Public Cover 与 Public Gallery。
 
-仍需注意：站点的**业务内容**（职业经历、联系方式、社交账号、案例结果）目前仍是明确占位数据，来自数据库 seed，上线前必须替换为真实内容；GitHub / Demo 链接在无真实数据时不会渲染；Gallery 与 Cover 使用原始上传文件（无图片优化管线）；备份 / 恢复流程已实现并通过隔离演练（Phase 5-G），但**定时调度与 offsite 落地、真实域名下的公网证书、CI/CD 仍未实现**（Phase 5-H+）。
+Admin、Public API 与页面已统一读取 Knowledge Base 生成快照，包含真实个人经历、项目、5 篇已发布文章、服务与公开联系邮箱。旧 PostgreSQL 内容表保留为迁移历史，写入后不会再改变 Public 内容。GitHub / Demo 链接在无真实数据时不会渲染；Gallery 与 Cover 使用原始上传文件（无图片优化管线）。生产站已启用真实域名、HTTPS、备份与 systemd 调度；GitHub Actions CI/CD 与异地备份仍未实现。

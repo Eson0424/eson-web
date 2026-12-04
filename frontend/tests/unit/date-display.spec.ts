@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatYearMonth, formatYearMonthOrDash } from '../../app/utils/date-display'
+import {
+  formatDisplayDate,
+  formatYearMonth,
+  formatYearMonthOrDash,
+} from '../../app/utils/date-display'
 
 // P1-1：Public 时间线日期展示。
 // API / 数据库仍然返回完整 ISO 日期，这里只负责展示层格式化为 YYYY.MM。
@@ -55,5 +59,16 @@ describe('formatYearMonthOrDash', () => {
 
   it('never leaks a raw ISO date', () => {
     expect(formatYearMonthOrDash('2026-09-21T14:24:14.295Z')).not.toMatch(/^\d{4}-\d{2}-\d{2}/)
+  })
+})
+
+describe('formatDisplayDate', () => {
+  it('formats ISO timestamps without exposing the raw value', () => {
+    expect(formatDisplayDate('2026-11-16T04:22:43.011Z')).toBe('2026.11.16')
+  })
+
+  it('returns an empty string for missing dates and preserves unknown text', () => {
+    expect(formatDisplayDate(null)).toBe('')
+    expect(formatDisplayDate('unknown')).toBe('unknown')
   })
 })

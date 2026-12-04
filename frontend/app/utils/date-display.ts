@@ -42,3 +42,11 @@ export function formatYearMonth(value: string | null | undefined): string | null
 export function formatYearMonthOrDash(value: string | null | undefined): string {
   return formatYearMonth(value) ?? '—'
 }
+
+/** `2026-11-16T04:22:43Z` → `2026.11.16`；无法识别时保留原始文本。 */
+export function formatDisplayDate(value: string | null | undefined): string {
+  const raw = value?.trim()
+  if (!raw) return ''
+  const matched = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw)
+  return matched ? `${matched[1]}.${matched[2]}.${matched[3]}` : raw
+}

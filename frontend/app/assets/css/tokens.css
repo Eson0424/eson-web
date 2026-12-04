@@ -1,124 +1,161 @@
-/* Eson_web design tokens — 唯一来源：docs/DESIGN.md
-   组件中不得重复硬编码这些设计值（AGENTS.md §63、DESIGN.md §45）。 */
+/* ESON / Penpot 01 · Site UI · Native Frames */
 
 @theme {
-  /* ── Color: 背景与表面（DESIGN §3.2–3.3） ───────────────── */
-  --color-background: #07080c;
-  --color-background-secondary: #0b0d12;
-  --color-surface: #10131a;
-  --color-surface-elevated: #141820;
+  --color-background: #f2f4f1;
+  --color-background-secondary: #fafbf8;
+  --color-surface: #fafbf8;
+  --color-surface-elevated: #ffffff;
+  --color-canvas: #f2f4f1;
+  --color-paper: #f2f4f1;
+  --color-paper-secondary: #e7ece8;
+  --color-paper-line: #d7deda;
 
-  /* ── Color: 文本（DESIGN §3.3） ─────────────────────────── */
-  --color-ink: #f2f4f7;
-  --color-ink-secondary: #a7adb8;
-  /* DESIGN §3.2 允许实现阶段根据视觉测试调整具体数值。
-     原值 #6E7582 在 #07080C 上对比度约 4.2:1，未达到 WCAG AA 4.5:1，
-     因此上调亮度以保留三级文本层级并满足无障碍要求。 */
-  --color-ink-muted: #828a99;
+  --color-ink: #1e2b2d;
+  --color-ink-soft: #263638;
+  --color-ink-secondary: #536263;
+  --color-ink-muted: #536263;
+  --color-ink-contrast: #ffffff;
 
-  /* ── Color: 边框（DESIGN §3.3） ─────────────────────────── */
-  --color-line: rgb(255 255 255 / 8%);
-  --color-line-strong: rgb(255 255 255 / 14%);
+  --color-text-primary: #1e2b2d;
+  --color-text-secondary: #536263;
+  --color-text-muted: #536263;
+  --color-text-accent: #b34732;
+  --color-background-primary: #f2f4f1;
+  --color-border-primary: #d7deda;
+  --color-accent-primary: #b34732;
 
-  /* ── Color: Electric Blue 强调色（DESIGN §3.4） ───────────
-     accent 用于文字/线条/指示器；accent-strong 用于实心按钮，保证白色文字达到 AA 对比度。 */
-  --color-accent: #3d6bff;
-  --color-accent-strong: #2a4bd7;
-  --color-accent-bright: #3358e8;
-  --color-accent-deep: #6d4bff;
-  --color-accent-soft: rgb(61 107 255 / 14%);
-  /* 用于文字/链接的强调色：比 accent 更亮，保证在深色背景与 accent-soft 底色上达到 AA。 */
-  --color-accent-text: #8fa9ff;
+  --color-line: #d7deda;
+  --color-line-strong: #536263;
+  --color-line-dark: #1e2b2d;
 
-  /* ── Color: 状态（DESIGN §34；状态不得仅用颜色表达） ─────── */
-  --color-status-online: #46c07a;
-  --color-status-busy: #d0a44c;
-  --color-status-offline: #6e7582;
+  --color-accent: #b34732;
+  --color-accent-strong: #9e3b29;
+  --color-accent-bright: #b34732;
+  --color-accent-deep: #853122;
+  --color-accent-soft: #f3e2dd;
+  --color-accent-text: #a23b28;
+  --color-accent-contrast: #ffffff;
+  --color-acid: #b34732;
+  --color-acid-contrast: #ffffff;
+  --color-ember: #b34732;
+  --color-ember-contrast: #ffffff;
+  --color-ember-strong: #9e3b29;
+  --color-ember-soft: #f3e2dd;
+  --color-moss: #536263;
 
-  /* ── Typography（DESIGN §4–6） ──────────────────────────── */
-  --font-sans: Inter, 'Noto Sans', 'Noto Sans SC', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, monospace;
+  --color-status-online: #b34732;
+  --color-status-busy: #9e3b29;
+  --color-status-offline: #536263;
 
-  --text-display: clamp(2.625rem, 7vw, 8.75rem);
-  --text-display--line-height: 0.95;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-display: 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Noto Sans SC', 'IBM Plex Sans', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --text-display: clamp(2.5rem, 4.45vw, 4rem);
+  --text-display--line-height: 1.14;
   --text-display--letter-spacing: -0.035em;
   --text-display--font-weight: 600;
 
-  --text-h1: clamp(2.5rem, 4.6vw, 5rem);
-  --text-h1--line-height: 1.02;
-  --text-h1--letter-spacing: -0.03em;
+  --text-h1: clamp(2rem, 3.3vw, 3rem);
+  --text-h1--line-height: 1.2;
+  --text-h1--letter-spacing: -0.025em;
   --text-h1--font-weight: 600;
 
-  --text-h2: clamp(2rem, 3.2vw, 3.5rem);
-  --text-h2--line-height: 1.08;
-  --text-h2--letter-spacing: -0.025em;
+  --text-h2: clamp(1.625rem, 2.5vw, 2.25rem);
+  --text-h2--line-height: 1.28;
+  --text-h2--letter-spacing: -0.02em;
   --text-h2--font-weight: 600;
 
-  --text-h3: clamp(1.375rem, 1.8vw, 2rem);
-  --text-h3--line-height: 1.2;
-  --text-h3--letter-spacing: -0.015em;
-  --text-h3--font-weight: 500;
+  --text-h3: clamp(1.125rem, 1.65vw, 1.5rem);
+  --text-h3--line-height: 1.4;
+  --text-h3--letter-spacing: -0.01em;
+  --text-h3--font-weight: 600;
 
-  --text-body: clamp(0.9375rem, 0.35vw + 0.85rem, 1.125rem);
-  --text-body--line-height: 1.62;
-  --text-body--letter-spacing: 0em;
+  --text-lede: clamp(1rem, 1.1vw, 1.0625rem);
+  --text-lede--line-height: 1.65;
+  --text-lede--letter-spacing: 0;
+  --text-lede--font-weight: 400;
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.65;
+  --text-body--letter-spacing: 0;
   --text-body--font-weight: 400;
 
-  --text-small: 0.875rem;
-  --text-small--line-height: 1.5;
-  --text-small--letter-spacing: 0em;
+  --text-min: 14px;
+  --text-small: var(--text-min);
+  --text-small--line-height: 1.6;
+  --text-small--letter-spacing: 0;
   --text-small--font-weight: 400;
 
-  /* 技术性 metadata（分类 / 日期 / 状态）：DESIGN §6 letter-spacing 0.08em */
-  --text-meta: 0.75rem;
-  --text-meta--line-height: 1.4;
-  --text-meta--letter-spacing: 0.08em;
+  --text-meta: var(--text-min);
+  --text-meta--line-height: 1.45;
+  --text-meta--letter-spacing: 0.04em;
   --text-meta--font-weight: 500;
 
-  /* ── Spacing：语义化 section 间距（DESIGN §8 的 4px 基准刻度） ── */
-  --spacing-section-sm: 4rem; /* 64 */
-  --spacing-section-md: 6rem; /* 96 */
-  --spacing-section-lg: 8rem; /* 128 */
-  --spacing-section-xl: 10rem; /* 160 */
-  --spacing-section-2xl: 12rem; /* 192 */
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+  --spacing-20: 5rem;
+  --spacing-24: 6rem;
+  --spacing-32: 8rem;
 
-  /* ── Radius（DESIGN §9） ───────────────────────────────── */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-none: 0;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
 
-  /* ── Shadow（DESIGN §31–32：环境光而非霓虹） ───────────── */
-  --shadow-ambient: 0 32px 80px -48px rgb(0 0 0 / 80%);
-  --shadow-lift: 0 16px 40px -24px rgb(0 0 0 / 70%);
-  --shadow-focus: 0 0 0 2px var(--color-background), 0 0 0 4px var(--color-accent);
+  --shadow-focus: 0 0 0 2px #f2f4f1, 0 0 0 4px #b34732;
 
-  /* ── Motion（DESIGN §18、§24、§26） ────────────────────── */
   --duration-micro: 160ms;
-  --duration-ui: 260ms;
-  --duration-content: 460ms;
-  --duration-large: 800ms;
-  --duration-exit: 200ms;
-  --duration-enter: 380ms;
+  --duration-ui: 220ms;
+  --duration-content: 420ms;
+  --duration-exit: 160ms;
+  --duration-enter: 240ms;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── Breakpoints（DESIGN §37） ─────────────────────────── */
-  --breakpoint-tablet: 40rem; /* 640px */
-  --breakpoint-desktop: 64rem; /* 1024px */
-  --breakpoint-wide: 90rem; /* 1440px */
+  --breakpoint-tablet: 48rem;
+  --breakpoint-desktop: 64rem;
+  --breakpoint-wide: 90rem;
 
-  /* ── Container（DESIGN §7.1、§17.1） ───────────────────── */
-  --container-page: 90rem; /* 1440px */
-  --container-reading: 47.5rem; /* 760px 正文阅读宽度 */
+  --container-page: 90rem;
+  --container-reading: 47.5rem;
 }
 
 :root {
-  /* ── z-index（DESIGN §45：集中管理，避免魔法数字） ─────── */
+  --page-padding: 1.5rem;
+  --grid-columns: 4;
+  --grid-gutter: 0.75rem;
+  --section-space: 3.5rem;
   --z-base: 0;
   --z-header: 100;
   --z-overlay: 200;
   --z-modal: 300;
   --z-toast: 400;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --page-padding: 3rem;
+    --grid-columns: 8;
+    --grid-gutter: 1rem;
+    --section-space: 4rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  :root {
+    --page-padding: 4.5rem;
+    --grid-columns: 12;
+    --grid-gutter: 1.25rem;
+    --section-space: 4.5rem;
+  }
 }

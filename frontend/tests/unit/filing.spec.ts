@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import siteFooter from '../../app/components/layout/SiteFooter.vue?raw'
 import {
   ICP_BEIAN_LINK,
   SECURITY_BEIAN_ICON,
@@ -29,5 +30,12 @@ describe('footer 备案链接', () => {
   it('公安备案图标存在于前端静态资源目录', () => {
     expect(SECURITY_BEIAN_ICON).toBe('/beian.png')
     expect(existsSync(join(process.cwd(), 'public', 'beian.png'))).toBe(true)
+  })
+
+  it('公安备案图标与编号渲染在同一个外链中', () => {
+    const securityLink = /<a\s+v-if="securityBeian"[\s\S]*?<\/a>/.exec(siteFooter)?.[0]
+
+    expect(securityLink).toContain(':src="SECURITY_BEIAN_ICON"')
+    expect(securityLink).toContain('{{ securityBeian }}')
   })
 })

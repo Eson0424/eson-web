@@ -51,10 +51,15 @@ const cards = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-10">
-    <div class="flex flex-col gap-3">
-      <h1 class="type-h3">{{ t('admin.dashboard.title') }}</h1>
-      <p class="type-small text-ink-secondary">{{ t('admin.dashboard.lede') }}</p>
+  <div class="mx-auto flex max-w-[1180px] flex-col gap-12">
+    <div class="grid gap-6 border-t border-line pt-5 desktop:grid-cols-12">
+      <div class="desktop:col-span-7">
+        <p class="type-meta text-acid">CONTROL / READ-ONLY CONTENT CHANNEL</p>
+        <h1 class="type-h1 mt-6">{{ t('admin.dashboard.title') }}</h1>
+      </div>
+      <div class="desktop:col-span-5 desktop:pt-14">
+        <p class="type-small text-ink-secondary">{{ t('admin.dashboard.lede') }}</p>
+      </div>
     </div>
 
     <LoadingState v-if="status === 'pending'" :message="t('admin.dashboard.loading')" />
@@ -69,10 +74,11 @@ const cards = computed(() => {
 
     <EmptyState v-else-if="cards.length === 0" :message="t('admin.dashboard.empty')" />
 
-    <div v-else class="grid gap-6 tablet:grid-cols-2 desktop:grid-cols-3">
+    <div v-else class="grid border-l border-t border-line tablet:grid-cols-2 desktop:grid-cols-3">
       <AdminStatCard
         v-for="card in cards"
         :key="card.key"
+        class="border-b border-r border-t-0 px-5"
         :hint="card.hint"
         :label="card.label"
         :value="card.value"

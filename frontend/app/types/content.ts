@@ -3,11 +3,10 @@ import type { ExperienceSummary } from './experience'
 import type { WritingSummary } from './writing'
 
 /**
- * 首页视图模型（Phase 2B）。
+ * 首页视图模型。
  *
- * 这些类型刻意贴近 docs/API.md 的响应字段（Work / Lab / Writing / Experience），
- * 后续接入真实 API 时，只需把 useHomeContent() 的数据来源从 mock 换成 service 调用，
- * Section 组件（Home*）与条目组件（WorkShowcaseItem 等）无需改动。
+ * 类型贴近现有 Public 页面与 API 兼容字段。运行时内容由
+ * ESON Knowledge Base 生成快照提供，公开页面不维护重复业务文案。
  */
 
 export interface MediaRef {
@@ -85,6 +84,8 @@ export interface WorkSummary {
   demoUrl?: string
   /** ← Work.project_url（无真实数据时保持 undefined） */
   projectUrl?: string
+  /** Knowledge Base editorial project state; absent for records that do not define one. */
+  projectStatus?: string
 }
 
 export interface Capability {

@@ -28,7 +28,7 @@ const isExternal = computed(() => {
 
 const linkClasses = computed(() =>
   cn(
-    'inline-flex items-center gap-1.5 text-ink transition-colors duration-[var(--duration-ui)] ease-[var(--ease-out)] hover:text-accent-text',
+    'inline-flex min-h-11 items-center gap-1.5 text-primary transition-colors duration-[var(--duration-ui)] ease-[var(--ease-out)] hover:text-accent',
     underline !== 'none' && 'link-underline',
   ),
 )

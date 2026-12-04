@@ -39,55 +39,67 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <main class="flex min-h-dvh items-center justify-center bg-background px-6 py-16 text-ink">
-    <div class="flex w-full max-w-md flex-col gap-8">
-      <div class="flex flex-col gap-3">
-        <p class="type-small font-semibold uppercase tracking-[0.18em]">ESON · Admin</p>
-        <h1 class="type-h3">{{ t('admin.login.title') }}</h1>
-        <p class="type-small text-ink-secondary">{{ t('admin.login.lede') }}</p>
+  <main class="surface-paper grid min-h-dvh bg-background text-ink desktop:grid-cols-12">
+    <section class="flex flex-col justify-between border-b border-line px-6 py-10 desktop:col-span-8 desktop:border-b-0 desktop:border-r desktop:p-14">
+      <div class="flex items-center justify-between border-t border-line pt-4">
+        <p class="type-small font-semibold tracking-[0.16em]">ESON</p>
+        <p class="type-meta text-accent">Admin / private</p>
       </div>
 
-      <form class="flex flex-col gap-6" novalidate @submit.prevent="handleSubmit">
-        <div class="flex flex-col gap-2">
-          <label class="type-meta text-ink-secondary" for="admin-email">
-            {{ t('admin.login.email') }}
-          </label>
-          <input
-            id="admin-email"
-            v-model="email"
-            autocomplete="username"
-            class="min-h-11 w-full rounded-sm border border-line bg-background-secondary px-3 py-2 text-ink"
-            name="email"
-            required
-            type="email"
-          >
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <label class="type-meta text-ink-secondary" for="admin-password">
-            {{ t('admin.login.password') }}
-          </label>
-          <input
-            id="admin-password"
-            v-model="password"
-            autocomplete="current-password"
-            class="min-h-11 w-full rounded-sm border border-line bg-background-secondary px-3 py-2 text-ink"
-            name="password"
-            required
-            type="password"
-          >
-        </div>
-
-        <p v-if="errorMessage" class="type-small text-status-busy" role="alert">
-          <span aria-hidden="true" class="mr-2">!</span>{{ errorMessage }}
-        </p>
-
-        <AppButton :disabled="status === 'submitting'" type="submit" variant="primary">
-          {{ status === 'submitting' ? t('admin.login.submitting') : t('admin.login.submit') }}
-        </AppButton>
-      </form>
+      <div class="max-w-[680px] py-16">
+        <p class="type-meta text-accent">PRIVATE OPERATIONS</p>
+        <p class="type-h1 mt-6">FOR A LIVING SYSTEM.</p>
+        <p class="type-small mt-8 max-w-[48ch] text-ink-secondary">{{ t('admin.login.lede') }}</p>
+      </div>
 
       <AppLink class="type-small w-fit" to="/">{{ t('admin.login.backToSite') }}</AppLink>
-    </div>
+    </section>
+
+    <section class="flex items-center px-6 py-12 desktop:col-span-4 desktop:px-12">
+      <div class="flex w-full max-w-[340px] flex-col gap-10">
+        <div class="flex flex-col gap-3">
+          <h1 class="type-h2">{{ t('admin.login.title') }}</h1>
+          <p class="type-small text-ink-secondary">{{ t('admin.login.lede') }}</p>
+        </div>
+
+        <form class="flex flex-col gap-7" novalidate @submit.prevent="handleSubmit">
+          <div class="flex flex-col gap-2">
+            <label class="type-meta text-accent" for="admin-email">{{ t('admin.login.email') }}</label>
+            <input
+              id="admin-email"
+              v-model="email"
+              autocomplete="username"
+              class="form-field min-h-14 w-full px-4 py-3"
+              name="email"
+              required
+              type="email"
+            >
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <label class="type-meta text-accent" for="admin-password">{{ t('admin.login.password') }}</label>
+            <input
+              id="admin-password"
+              v-model="password"
+              autocomplete="current-password"
+              class="form-field min-h-14 w-full px-4 py-3"
+              name="password"
+              required
+              type="password"
+            >
+          </div>
+
+          <p v-if="errorMessage" class="type-small text-status-busy" role="alert">
+            <span aria-hidden="true" class="mr-2">!</span>{{ errorMessage }}
+          </p>
+
+          <AppButton :disabled="status === 'submitting'" type="submit" variant="primary">
+            {{ status === 'submitting' ? t('admin.login.submitting') : t('admin.login.submit') }} →
+          </AppButton>
+        </form>
+
+        <p class="type-meta border-t border-line pt-4 text-ink-muted">NOINDEX / SECURE / ADMIN ONLY</p>
+      </div>
+    </section>
   </main>
 </template>

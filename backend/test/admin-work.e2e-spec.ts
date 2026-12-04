@@ -97,7 +97,7 @@ describeWithDatabase('Admin Work CMS (e2e)', () => {
     await api().get(`/api/v1/work/${slug}`).expect(404)
   })
 
-  it('publishes a work and makes it visible to the Public API', async () => {
+  it('keeps database publishing isolated from the Knowledge Base Public API', async () => {
     const slug = uniqueSlug('e2e-published')
     const created = await createWork({
       slug,
@@ -115,14 +115,11 @@ describeWithDatabase('Admin Work CMS (e2e)', () => {
     expect(published.status).toBe(200)
     expect(published.body.data.publishedAt).toBeTruthy()
 
-    const publicZh = await api().get(`/api/v1/work/${slug}?locale=zh-CN`).expect(200)
-    const publicEn = await api().get(`/api/v1/work/${slug}?locale=en-US`).expect(200)
-
-    expect(publicZh.body.data.title).toBe('E2E 发布')
-    expect(publicEn.body.data.title).toBe('E2E published')
+    await api().get(`/api/v1/work/${slug}?locale=zh-CN`).expect(404)
+    await api().get(`/api/v1/work/${slug}?locale=en-US`).expect(404)
   })
 
-  it('hides the work again after PUBLISHED → DRAFT and PUBLISHED → ARCHIVED', async () => {
+  it('does not let database publish state override the Knowledge Base', async () => {
     const slug = uniqueSlug('e2e-unpublish')
     const created = await createWork({
       slug,
@@ -130,19 +127,19 @@ describeWithDatabase('Admin Work CMS (e2e)', () => {
       translations: [{ locale: 'zh-CN', title: 'E2E 状态' }],
     })
 
-    await api().get(`/api/v1/work/${slug}`).expect(200)
+    await api().get(`/api/v1/work/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/works/${created.body.data.id}`).send({ status: 'DRAFT' }).expect(200)
     await api().get(`/api/v1/work/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/works/${created.body.data.id}`).send({ status: 'PUBLISHED' }).expect(200)
-    await api().get(`/api/v1/work/${slug}`).expect(200)
+    await api().get(`/api/v1/work/${slug}`).expect(404)
 
     await asAdmin('patch', `/api/v1/admin/works/${created.body.data.id}`).send({ status: 'ARCHIVED' }).expect(200)
     await api().get(`/api/v1/work/${slug}`).expect(404)
   })
 
-  it('falls back to zh-CN when the requested locale translation is missing', async () => {
+  it('does not expose database-only fallback content', async () => {
     const slug = uniqueSlug('e2e-fallback')
 
     await createWork({
@@ -151,11 +148,7 @@ describeWithDatabase('Admin Work CMS (e2e)', () => {
       translations: [{ locale: 'zh-CN', title: '仅中文' }],
     })
 
-    const response = await api().get(`/api/v1/work/${slug}?locale=en-US`).expect(200)
-
-    expect(response.body.data.locale).toBe('zh-CN')
-    expect(response.body.data.localeFallback).toBe(true)
-    expect(response.body.data.title).toBe('仅中文')
+    await api().get(`/api/v1/work/${slug}?locale=en-US`).expect(404)
   })
 
   it('keeps featured flag and filters accordingly', async () => {
@@ -305,7 +298,7 @@ describeWithDatabase('Admin Work CMS (e2e)', () => {
       categoryIds: [categoryId],
     })
 
-    await api().get(`/api/v1/work/${slug}`).expect(200)
+    await api().get(`/api/v1/work/${slug}`).expect(404)
 
     const deleted = await asAdmin('delete', `/api/v1/admin/works/${created.body.data.id}`).expect(200)
     expect(deleted.body.data).toEqual({ id: created.body.data.id, deleted: true })
