@@ -1,109 +1,91 @@
 <script setup lang="ts">
+import { splitHeadlineLines } from '~/utils/aurora'
+
 const { t, locale } = useI18n()
-const { content, fields } = useContactContent()
 const runtimeConfig = useRuntimeConfig()
-const dialog = useTemplateRef<HTMLDialogElement>('contactDialog')
-const selectedSubject = ref('')
-const selectedPath = ref<'project' | 'career'>('project')
-const isDialogOpen = ref(false)
-const dialogTitle = computed(() => t(selectedPath.value === 'project'
-  ? 'portfolio.contact.dialogProjectTitle'
-  : 'portfolio.contact.dialogCareerTitle'))
+const { content, fields } = useContactContent()
+
+const heroLines = computed(() => splitHeadlineLines(content.value.hero.headline))
 const canonicalUrl = computed(() => new URL('/contact', runtimeConfig.public.siteUrl).toString())
-const title = computed(() => `${t('portfolio.contact.title')} — ESON`)
-
-function openContactForm(path: 'project' | 'career') {
-  selectedPath.value = path
-  selectedSubject.value = t(path === 'project' ? 'portfolio.contact.projectTitle' : 'portfolio.contact.careerTitle')
-  isDialogOpen.value = true
-  nextTick(() => dialog.value?.showModal())
-}
-
-function closeContactForm() {
-  dialog.value?.close()
-  isDialogOpen.value = false
-}
-
-function handleDialogClick(event: MouseEvent) {
-  if (event.target === dialog.value) closeContactForm()
-}
+const pageTitle = computed(() => `${t('contact.pageTitle')} — ESON`)
+const description = computed(() => content.value.hero.lead)
 
 useSeoMeta({
-  title: () => title.value,
-  description: () => t('portfolio.contact.lede'),
-  ogTitle: () => title.value,
-  ogDescription: () => t('portfolio.contact.lede'),
+  title: () => pageTitle.value,
+  description: () => description.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => description.value,
   ogType: 'website',
   ogUrl: () => canonicalUrl.value,
   twitterCard: 'summary_large_image',
-  twitterTitle: () => title.value,
-  twitterDescription: () => t('portfolio.contact.lede'),
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => description.value,
 })
 
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
-  htmlAttrs: { lang: locale.value },
+  htmlAttrs: { lang: () => locale.value },
 }))
 </script>
 
 <template>
-  <div class="site-wrap">
-    <header class="site-contact-head">
-      <p class="site-kicker">{{ t('portfolio.contact.kicker') }}</p>
-      <h1 class="site-heading">{{ t('portfolio.contact.title') }}</h1>
-      <p class="site-copy">{{ t('portfolio.contact.lede') }}</p>
+  <div class="aurora-wrap-narrow relative z-10 pb-10">
+    <header class="py-16 md:py-28">
+      <p class="mb-5 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+        {{ content.hero.kicker }}
+      </p>
+      <h1 class="text-4xl font-bold leading-[1.05] tracking-tight text-fog md:text-6xl">
+        <template v-for="(line, index) in heroLines" :key="index">
+          <br v-if="index > 0">
+          {{ line.before }}<span class="aurora-text">{{ line.accent }}</span>
+        </template>
+      </h1>
+      <p class="mt-8 max-w-2xl text-lg leading-relaxed text-mist">
+        {{ content.hero.lead }}
+      </p>
     </header>
 
-    <section class="site-contact-paths" :aria-label="t('portfolio.contact.kicker')">
-      <article class="site-contact-path">
-        <div>
-          <p class="site-kicker">{{ t('portfolio.contact.projectEyebrow') }}</p>
-          <h2>{{ t('portfolio.contact.projectTitle') }}</h2>
-          <p>{{ t('portfolio.contact.projectCopy') }}</p>
+    <div class="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+      <aside>
+        <h2 class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+          {{ content.methods.title }}
+        </h2>
+        <p class="mt-4 leading-relaxed text-mist">{{ content.methods.lede }}</p>
+
+        <ul class="mt-8 space-y-4">
+          <li v-for="channel in content.methods.channels" :key="channel.id" class="border-t border-hairline pt-4">
+            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">{{ channel.label }}</p>
+            <a
+              v-if="channel.href"
+              :href="channel.href"
+              class="mt-1 inline-block text-lg font-semibold text-fog hover:text-aurora-teal"
+            >
+              {{ channel.value ?? channel.href }} ↗
+            </a>
+            <p v-else-if="channel.value" class="mt-1 text-lg font-semibold text-fog">{{ channel.value }}</p>
+          </li>
+        </ul>
+
+        <div class="aurora-card mt-10">
+          <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-aurora-teal">
+            {{ t('contact.methodsLabel') }}
+          </p>
+          <p class="mt-3 text-sm leading-relaxed text-mist">{{ content.integrationNote }}</p>
         </div>
-        <button class="site-button site-button--primary" type="button" @click="openContactForm('project')">
-          {{ t('portfolio.contact.projectAction') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-        </button>
-      </article>
-      <article class="site-contact-path site-contact-path--dark">
-        <div>
-          <p class="site-delivery__label">{{ t('portfolio.contact.careerEyebrow') }}</p>
-          <h2>{{ t('portfolio.contact.careerTitle') }}</h2>
-          <p>{{ t('portfolio.contact.careerCopy') }}</p>
+      </aside>
+
+      <section class="aurora-card">
+        <h2 class="text-2xl font-semibold text-fog">{{ content.form.title }}</h2>
+        <p v-if="content.form.lede" class="mt-2 text-sm leading-relaxed text-mist">{{ content.form.lede }}</p>
+
+        <div class="mt-8">
+          <ContactForm
+            :fields="fields"
+            :integration-note="content.integrationNote"
+            :submit-label="content.form.submitLabel"
+          />
         </div>
-        <button class="site-button site-button--primary" type="button" @click="openContactForm('career')">
-          {{ t('portfolio.contact.careerAction') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-        </button>
-      </article>
-    </section>
-
-    <section class="site-contact-notes">
-      <p class="site-kicker">{{ t('portfolio.contact.notes') }}</p>
-      <p>{{ t('portfolio.contact.notesCopy') }}</p>
-    </section>
-
-    <p class="site-contact-close">{{ t('portfolio.contact.closing') }}</p>
-
-    <dialog ref="contactDialog" class="site-contact-dialog" @click="handleDialogClick" @close="isDialogOpen = false">
-      <div class="site-contact-dialog__inner">
-        <header class="site-contact-dialog__head">
-          <div>
-            <p class="site-kicker">{{ t('portfolio.contact.kicker') }}</p>
-            <h2>{{ dialogTitle }}</h2>
-            <p class="site-copy-small mt-2">{{ t('portfolio.contact.dialogDescription') }}</p>
-          </div>
-          <button class="site-contact-dialog__close" type="button" @click="closeContactForm">
-            {{ t('portfolio.contact.dialogClose') }} <span aria-hidden="true">×</span>
-          </button>
-        </header>
-        <ContactForm
-          v-if="isDialogOpen"
-          :fields="fields"
-          :initial-subject="selectedSubject"
-          :integration-note="content.integrationNote"
-          :submit-label="content.form.submitLabel"
-        />
-      </div>
-    </dialog>
+      </section>
+    </div>
   </div>
 </template>

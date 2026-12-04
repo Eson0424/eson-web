@@ -24,18 +24,21 @@ const isAlert = computed(() => status === 'invalid' || status === 'error')
 <template>
   <div
     :aria-live="isAlert ? 'assertive' : 'polite'"
-    :class="
-      cn(
-        'border-l-2 px-4 py-2',
-        isAlert ? 'border-accent bg-accent-soft/60' : 'border-line bg-background-secondary/50',
-      )
-    "
+    :class="[
+      'border-l-2 px-4 py-3',
+      isAlert ? 'border-terminal-red bg-terminal-red/5' : 'border-hairline bg-white/[0.02]',
+    ]"
     :role="isAlert ? 'alert' : 'status'"
   >
-    <p class="type-small text-ink">
-      <span aria-hidden="true" class="mr-2 font-mono text-accent">{{ config.marker }}</span>
+    <p class="text-sm text-fog">
+      <span
+        aria-hidden="true"
+        :class="['mr-2 font-aurora-mono', isAlert ? 'text-terminal-red' : 'text-aurora-teal']"
+      >
+        {{ config.marker }}
+      </span>
       {{ t(config.messageKey) }}
     </p>
-    <p v-if="status === 'idle'" class="type-small mt-1 pl-5 text-ink-muted">{{ integrationNote }}</p>
+    <p v-if="status === 'idle'" class="mt-1 pl-5 text-xs text-mist">{{ integrationNote }}</p>
   </div>
 </template>

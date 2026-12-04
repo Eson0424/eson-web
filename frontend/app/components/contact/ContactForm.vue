@@ -41,9 +41,6 @@ watch(
 const fieldId = (id: ContactFieldId) => `${formId}-${id}`
 const errorId = (id: ContactFieldId) => `${formId}-${id}-error`
 const isSubmitting = computed(() => status.value === 'submitting')
-const inputClasses =
-  'form-field min-h-[72px] w-full px-4 py-3 font-body text-sm'
-const textareaClasses = cn(inputClasses, 'min-h-44 resize-y')
 
 async function handleSubmit() {
   const validation = validateContactForm(values, fields)
@@ -69,7 +66,7 @@ async function handleSubmit() {
       name: values.name.trim(),
       email: values.email.trim(),
       subject: values.subject.trim(),
-      message: values.message,
+      message: values.message.trim(),
     })
 
     status.value = 'success'
@@ -82,21 +79,16 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <form
-    :aria-busy="isSubmitting ? 'true' : undefined"
-    class="flex flex-col gap-8"
-    novalidate
-    @submit.prevent="handleSubmit"
-  >
-    <div class="grid gap-6 desktop:grid-cols-2">
+  <form :aria-busy="isSubmitting ? 'true' : undefined" class="flex flex-col gap-8" novalidate @submit.prevent="handleSubmit">
+    <div class="grid gap-6 md:grid-cols-2">
       <div
         v-for="field in fields"
         :key="field.id"
-        class="flex flex-col gap-2"
+        :class="['flex flex-col gap-2', field.type === 'textarea' && 'md:col-span-2']"
       >
-        <label :for="fieldId(field.id)" class="type-meta flex items-center gap-1 text-primary">
+        <label :for="fieldId(field.id)" class="font-aurora-mono text-[11px] uppercase tracking-wider text-mist">
           {{ t(`contact.form.fields.${field.id}`) }}
-          <span aria-hidden="true" class="text-accent">*</span>
+          <span aria-hidden="true" class="text-aurora-teal">*</span>
         </label>
 
         <textarea
@@ -106,11 +98,11 @@ async function handleSubmit() {
           :aria-describedby="errors[field.id] ? errorId(field.id) : undefined"
           :aria-invalid="errors[field.id] ? 'true' : undefined"
           :autocomplete="field.autocomplete"
-          :class="textareaClasses"
           :maxlength="field.maxLength"
           :name="field.id"
           :placeholder="t('signal.contact.messagePlaceholder')"
           :required="field.required"
+          class="aurora-textarea"
           rows="5"
         />
         <input
@@ -120,27 +112,23 @@ async function handleSubmit() {
           :aria-describedby="errors[field.id] ? errorId(field.id) : undefined"
           :aria-invalid="errors[field.id] ? 'true' : undefined"
           :autocomplete="field.autocomplete"
-          :class="inputClasses"
+          :class="'aurora-input'"
           :maxlength="field.maxLength"
           :name="field.id"
           :placeholder="t('contact.form.required')"
           :required="field.required"
           :type="field.type"
         >
-        <p
-          v-if="errors[field.id]"
-          :id="errorId(field.id)"
-          class="type-meta text-accent-text"
-        >
+        <p v-if="errors[field.id]" :id="errorId(field.id)" class="text-xs text-terminal-red">
           ! {{ t(`contact.errors.${errors[field.id]}`) }}
         </p>
       </div>
     </div>
 
-    <div class="flex flex-col gap-5 border-t border-line pt-5">
-      <AppButton :disabled="isSubmitting" class="w-fit" type="submit" variant="primary">
+    <div class="flex flex-col gap-5 border-t border-hairline pt-6">
+      <UiButton :disabled="isSubmitting" class="w-fit" size="lg" type="submit">
         {{ isSubmitting ? t('contact.status.submitting') : submitLabel }}
-      </AppButton>
+      </UiButton>
       <ContactStatus :error-code="submitError" :integration-note="integrationNote" :status="status" />
     </div>
   </form>

@@ -1,42 +1,104 @@
 <script setup lang="ts">
+import {
+  countExperienceYears,
+  sortExperiences,
+  splitHeadlineLines,
+  statusTone,
+  uniqueTechnologies,
+} from '~/utils/aurora'
 import { createPersonSchema, createWebsiteSchema } from '~/utils/structured-data'
 
 const { t, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
+const generated = useGeneratedContent()
+
+const content = computed(() => generated.value.home)
 const { items: projects } = useWorkList()
-const { items: experiments } = useLabList()
 const { items: experiences } = useExperienceList()
-const { content: about } = useAboutContent()
-const featured = computed(() => projects.value.find((item) => item.slug === 'eson-web') ?? projects.value[0] ?? null)
-const experiment = computed(() => experiments.value[0] ?? null)
-const currentExperience = computed(() => experiences.value.find((item) => item.current) ?? experiences.value[0] ?? null)
-const capabilities = computed(() => about.value.capabilities.items.slice(0, 4))
+const { items: writings } = useWritingList()
+
+const heroLines = computed(() => splitHeadlineLines(content.value.hero.headline))
+const sortedExperiences = computed(() => sortExperiences(experiences.value))
+const recentExperiences = computed(() =>
+  sortedExperiences.value.filter((item) => item.employmentType !== 'OTHER').slice(0, 2),
+)
+const stack = computed(() =>
+  projects.value[0]?.technologies.slice(0, 6) ?? uniqueTechnologies(generated.value.technology, 6),
+)
+const tickerWords = computed(() =>
+  Array.from(new Set([...stack.value, 'Nuxt', 'Vue', 'TypeScript', 'NestJS', 'PostgreSQL', 'Docker'])),
+)
+
+const stats = computed(() => [
+  {
+    key: 'experience',
+    label: t('home.statsExperience'),
+    value: countExperienceYears(
+      experiences.value.filter((item) => item.employmentType !== 'OTHER'),
+    ),
+    suffix: 'y+',
+  },
+  { key: 'projects', label: t('home.statsProjects'), value: projects.value.length, suffix: '' },
+  { key: 'writing', label: t('home.statsWriting'), value: writings.value.length, suffix: '' },
+  {
+    key: 'focus',
+    label: t('home.statsFocus'),
+    value: content.value.intro.focusAreas.length,
+    suffix: '',
+  },
+])
+
+const VISUALS = [
+  {
+    background: 'linear-gradient(135deg, rgba(94, 234, 212, 0.12), transparent)',
+    bar: 'border-aurora-teal/30 bg-aurora-teal/20',
+  },
+  {
+    background: 'linear-gradient(135deg, rgba(96, 165, 250, 0.12), transparent)',
+    bar: 'border-aurora-blue/30 bg-aurora-blue/20',
+  },
+  {
+    background: 'linear-gradient(135deg, rgba(167, 139, 250, 0.12), transparent)',
+    bar: 'border-aurora-violet/30 bg-aurora-violet/20',
+  },
+] as const
+
+function visualFor(index: number) {
+  return VISUALS[index % VISUALS.length] ?? VISUALS[0]
+}
+
 const canonicalUrl = computed(() => new URL('/', runtimeConfig.public.siteUrl).toString())
-const title = computed(() => `${t('portfolio.home.kicker')} — ESON`)
-const websiteJsonLd = computed(() => createWebsiteSchema({
-  name: 'ESON',
-  url: canonicalUrl.value,
-  description: t('portfolio.home.lede'),
-  inLanguage: locale.value,
-}))
-const personJsonLd = computed(() => createPersonSchema({
-  name: 'ESON',
-  jobTitle: t('portfolio.home.kicker'),
-  url: canonicalUrl.value,
-  description: t('portfolio.home.lede'),
-}))
+const pageTitle = computed(() => `${content.value.hero.kicker} — ESON`)
+const description = computed(() => content.value.hero.lead)
+
+const websiteJsonLd = computed(() =>
+  createWebsiteSchema({
+    name: 'ESON',
+    url: canonicalUrl.value,
+    description: description.value,
+    inLanguage: locale.value,
+  }),
+)
+const personJsonLd = computed(() =>
+  createPersonSchema({
+    name: 'ESON',
+    jobTitle: content.value.hero.kicker,
+    url: canonicalUrl.value,
+    description: description.value,
+  }),
+)
 
 useSeoMeta({
-  title: () => title.value,
-  description: () => t('portfolio.home.lede'),
-  ogTitle: () => title.value,
-  ogDescription: () => t('portfolio.home.lede'),
+  title: () => pageTitle.value,
+  description: () => description.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => description.value,
   ogType: 'website',
   ogUrl: () => canonicalUrl.value,
-  ogLocale: () => locale.value === 'zh-CN' ? 'zh_CN' : 'en_US',
+  ogLocale: () => (locale.value === 'zh-CN' ? 'zh_CN' : 'en_US'),
   twitterCard: 'summary_large_image',
-  twitterTitle: () => title.value,
-  twitterDescription: () => t('portfolio.home.lede'),
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => description.value,
 })
 
 useHead(() => ({
@@ -49,116 +111,168 @@ useHead(() => ({
 </script>
 
 <template>
-  <div class="site-wrap">
-    <section class="site-home-hero" aria-labelledby="home-title">
-      <div class="site-home-hero__copy">
-        <p class="site-kicker">{{ t('portfolio.home.kicker') }}</p>
-        <h1 id="home-title" class="whitespace-pre-line">{{ t('portfolio.home.title') }}</h1>
-        <p class="site-home-hero__lede">{{ t('portfolio.home.lede') }}</p>
-        <div class="site-home-hero__actions">
-          <NuxtLink class="site-button site-button--primary" to="/work">
-            {{ t('portfolio.home.projects') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-          </NuxtLink>
-          <NuxtLink class="site-button site-button--secondary" to="/experience">
-            {{ t('portfolio.home.experience') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-          </NuxtLink>
-        </div>
-        <p class="site-home-hero__meta">{{ t('portfolio.home.meta') }}</p>
-      </div>
+  <div class="relative">
+    <TechTicker :words="tickerWords" />
 
-      <aside class="site-process-card" :aria-label="t('portfolio.home.flowTitle')">
-        <p class="site-process-card__title">{{ t('portfolio.home.flowTitle') }}</p>
-        <ol class="site-process-steps">
-          <li v-for="step in 4" :key="step" class="site-process-step site-motion-step">
-            <span class="site-process-step__number">0{{ step }}</span>
-            <div>
-              <h2 class="site-process-step__title">{{ t(`portfolio.home.flow${step}Title`) }}</h2>
-              <p class="site-process-step__detail">{{ t(`portfolio.home.flow${step}Detail`) }}</p>
+    <div class="aurora-wrap relative z-10">
+      <section class="grid grid-cols-1 items-center gap-12 py-16 md:grid-cols-2 md:gap-16 md:py-32">
+        <UiReveal>
+          <p class="mb-5 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+            {{ content.hero.kicker }}
+          </p>
+          <h1 class="mb-8 text-4xl font-bold leading-[1.1] tracking-tight md:text-5xl lg:text-6xl">
+            <template v-for="(line, index) in heroLines" :key="index">
+              <br v-if="index > 0">
+              {{ line.before }}<span class="aurora-text">{{ line.accent }}</span>
+            </template>
+          </h1>
+          <p class="mb-8 max-w-xl text-lg leading-relaxed text-mist">
+            {{ content.hero.lead }}
+          </p>
+          <div class="mb-6 flex flex-wrap gap-4">
+            <UiButton size="lg" to="/work">
+              {{ content.hero.primaryAction.label }}
+              <span aria-hidden="true">↗</span>
+            </UiButton>
+            <UiButton size="lg" to="/experience" variant="secondary">
+              {{ t('home.viewExperience') }}
+              <span aria-hidden="true">↗</span>
+            </UiButton>
+          </div>
+          <UiBadge v-if="content.hero.availability" dot tone="teal">
+            {{ content.hero.availability.label }}
+          </UiBadge>
+        </UiReveal>
+
+        <UiReveal :delay="200">
+          <div class="aurora-terminal">
+            <div class="aurora-terminal__bar">
+              <div class="aurora-terminal__dots">
+                <span />
+                <span />
+                <span />
+              </div>
+              <span class="aurora-terminal__title">{{ t('home.terminalTitle') }}</span>
             </div>
-          </li>
-        </ol>
-        <p class="site-process-card__caption">{{ t('portfolio.home.flowCaption') }}</p>
-      </aside>
-    </section>
 
-    <section v-if="featured" class="site-home-featured" aria-labelledby="featured-title">
-      <div class="site-feature-intro">
-        <p class="site-kicker">{{ t('portfolio.home.featuredEyebrow') }}</p>
-        <h2 id="featured-title">{{ featured.title }}</h2>
-        <p>{{ featured.summary }}</p>
-        <span class="site-status site-status--live">{{ featured.projectStatus || t('portfolio.home.featuredTitle') }}</span>
-        <NuxtLink class="site-lab-preview__link mt-5 inline-block" :to="`/work/${featured.slug}`">
-          {{ t('portfolio.work.readCase') }} ↗
-        </NuxtLink>
-      </div>
-      <div class="site-dark-panel site-delivery">
-        <p class="site-delivery__label">{{ t('portfolio.home.deliveryLabel') }}</p>
-        <ol class="site-delivery__steps">
-          <li v-for="step in 4" :key="step" class="site-delivery__step">
-            <span class="site-delivery__node">0{{ step }}</span>
-            <span>{{ t(`portfolio.home.delivery${step}`) }}</span>
-          </li>
-        </ol>
-        <p class="site-delivery__note">{{ t('portfolio.home.deliveryNote') }}</p>
-      </div>
-    </section>
+            <div class="aurora-terminal__body">
+              <div class="mb-6 flex gap-3">
+                <span class="aurora-terminal__prompt">➜</span>
+                <span>{{ t('home.terminalCommand') }}</span>
+              </div>
 
-    <section class="site-practice" aria-labelledby="practice-title">
-      <p class="site-kicker">{{ t('portfolio.home.practiceEyebrow') }}</p>
-      <div class="site-practice__grid">
-        <article class="site-practice__item">
-          <h2 id="practice-title">{{ t('portfolio.home.capability1') }}</h2>
-          <p>{{ t('portfolio.home.proof1') }}</p>
-        </article>
-        <article class="site-practice__item">
-          <h2>{{ t('portfolio.home.capability2') }}</h2>
-          <p>{{ t('portfolio.home.proof2') }}</p>
-        </article>
-      </div>
-    </section>
+              <div class="grid grid-cols-2 gap-x-8 gap-y-6">
+                <div v-for="stat in stats" :key="stat.key">
+                  <p class="aurora-stat__label">{{ stat.label }}</p>
+                  <p class="aurora-stat__value">
+                    <span :data-count="stat.value" :data-count-suffix="stat.suffix">
+                      {{ stat.value }}{{ stat.suffix }}
+                    </span>
+                  </p>
+                </div>
+              </div>
 
-    <section class="site-capabilities" :aria-label="t('portfolio.home.capabilityEyebrow')">
-      <p class="site-section-label">{{ t('portfolio.home.capabilityEyebrow') }}</p>
-      <div class="site-capabilities__grid">
-        <article v-for="(item, index) in capabilities" :key="item.id" class="site-capability">
-          <span class="site-capability__index">0{{ index + 1 }}</span>
-          <h2>{{ item.title }}</h2>
-          <p>{{ item.description }}</p>
-        </article>
-      </div>
-    </section>
+              <div class="mt-6 border-t border-hairline pt-5">
+                <p class="aurora-stack-label">{{ t('home.stackLabel') }}</p>
+                <div class="aurora-stack-list">
+                  <span v-for="(technology, index) in stack" :key="technology">
+                    [0{{ index + 1 }}] {{ technology }}
+                  </span>
+                </div>
+              </div>
 
-    <section class="site-section" aria-labelledby="lab-preview-title">
-      <p class="site-kicker">{{ t('portfolio.home.labEyebrow') }}</p>
-      <h2 id="lab-preview-title" class="site-heading">{{ t('portfolio.home.labTitle') }}</h2>
-      <p class="site-copy-small">{{ t('portfolio.home.labCopy') }}</p>
-      <NuxtLink v-if="experiment" class="site-lab-preview" :to="`/lab/${experiment.slug}`">
-        <div>
-          <span class="site-section-label">{{ experiment.status }} · {{ experiment.year }}</span>
-          <h3>{{ experiment.title }}</h3>
-          <p>{{ experiment.summary }}</p>
+              <div class="mt-6 flex items-center gap-2">
+                <span class="aurora-terminal__prompt">➜</span>
+                <span class="aurora-terminal__cursor" />
+              </div>
+            </div>
+          </div>
+        </UiReveal>
+      </section>
+
+      <section class="border-t border-hairline py-16 md:py-24">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="mb-2 font-aurora-mono text-[11px] uppercase tracking-[0.2em] text-haze">
+              {{ t('home.recentExperience') }}
+            </p>
+            <h2 class="text-2xl font-semibold text-fog">{{ t('experience.listTitle') }}</h2>
+          </div>
+          <NuxtLink class="text-sm font-medium text-mist transition-colors hover:text-fog" to="/experience">
+            {{ t('common.viewAll') }} ↗
+          </NuxtLink>
         </div>
-        <span class="site-lab-preview__link">{{ t('portfolio.home.labLink') }} ↗</span>
-      </NuxtLink>
-      <NuxtLink v-else class="site-lab-preview__link" to="/lab">{{ t('portfolio.home.labLink') }} ↗</NuxtLink>
-    </section>
 
-    <section v-if="currentExperience" class="site-home-experience" aria-labelledby="experience-preview-title">
-      <p class="site-kicker">{{ t('portfolio.home.experienceEyebrow') }}</p>
-      <h2 id="experience-preview-title">{{ t('portfolio.home.experienceTitle') }}</h2>
-      <p>{{ currentExperience.period }} · {{ currentExperience.title }} · {{ currentExperience.organization }}</p>
-      <p>{{ currentExperience.summary }}</p>
-      <NuxtLink class="site-lab-preview__link" to="/experience">{{ t('portfolio.home.experience') }} ↗</NuxtLink>
-    </section>
+        <div class="grid gap-6 md:grid-cols-2">
+          <UiReveal
+            v-for="(item, index) in recentExperiences"
+            :key="item.id"
+            :delay="index * 80"
+            class="h-full"
+          >
+            <article class="aurora-card h-full">
+              <p class="font-aurora-mono text-xs text-haze">{{ item.period }}</p>
+              <h3 class="mt-4 text-lg font-semibold text-fog">{{ item.title }}</h3>
+              <p v-if="item.organization" class="mt-1 text-sm text-mist">{{ item.organization }}</p>
+              <p class="mt-3 text-sm leading-relaxed text-mist">{{ item.summary }}</p>
+            </article>
+          </UiReveal>
+        </div>
+      </section>
 
-    <section class="site-dark-panel site-home-contact" aria-labelledby="home-contact-title">
-      <div>
-        <h2 id="home-contact-title">{{ t('portfolio.home.contactTitle') }}</h2>
-        <p>{{ t('portfolio.home.contactCopy') }}</p>
-      </div>
-      <NuxtLink class="site-button site-button--primary" to="/contact">
-        {{ t('portfolio.home.contactAction') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-      </NuxtLink>
-    </section>
+      <section class="py-16 md:py-24">
+        <WorkCarousel
+          :eyebrow="t('home.featuredEyebrow')"
+          :items="projects"
+          :title="t('home.featuredTitle')"
+        >
+          <template #default="{ item, index }">
+            <article class="grid items-center gap-8 rounded-[24px] border border-hairline bg-panel p-6 md:grid-cols-[1.2fr_1fr] md:gap-10 md:p-10">
+              <div aria-hidden="true" class="overflow-hidden rounded-xl border border-hairline bg-void">
+                <div class="flex items-center gap-2 border-b border-hairline px-4 py-3">
+                  <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
+                  <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
+                  <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
+                  <span class="ml-3 font-aurora-mono text-[10px] text-haze">{{ item.slug }}.log</span>
+                </div>
+                <div
+                  class="flex h-56 flex-col justify-end gap-2 p-6 md:h-64"
+                  :style="{ background: visualFor(index).background }"
+                >
+                  <div class="h-9 rounded-lg border" :class="visualFor(index).bar" />
+                  <div class="h-9 rounded-lg border opacity-70" :class="visualFor(index).bar" />
+                  <div class="h-9 rounded-lg border opacity-40" :class="visualFor(index).bar" />
+                </div>
+              </div>
+
+              <div>
+                <div class="mb-4 flex items-center gap-4">
+                  <span class="font-aurora-mono text-sm text-haze">
+                    {{ String(index + 1).padStart(2, '0') }}
+                  </span>
+                  <UiBadge v-if="item.projectStatus" :tone="statusTone(item.projectStatus)" dot>
+                    {{ item.projectStatus }}
+                  </UiBadge>
+                </div>
+                <h3 class="mb-3 text-2xl font-semibold text-fog">{{ item.title }}</h3>
+                <p class="mb-5 leading-relaxed text-mist">{{ item.summary }}</p>
+                <div class="mb-6 flex flex-wrap gap-2">
+                  <span v-for="technology in item.technologies.slice(0, 3)" :key="technology" class="aurora-chip">
+                    {{ technology }}
+                  </span>
+                </div>
+                <NuxtLink
+                  class="inline-flex items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
+                  :to="`/work/${item.slug}`"
+                >
+                  {{ t('work.viewCaseStudy') }}
+                  <span aria-hidden="true">→</span>
+                </NuxtLink>
+              </div>
+            </article>
+          </template>
+        </WorkCarousel>
+      </section>
+    </div>
   </div>
 </template>

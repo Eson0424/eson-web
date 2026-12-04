@@ -1,81 +1,118 @@
 <script setup lang="ts">
+import { sortExperiences, splitHeadlineLines } from '~/utils/aurora'
+import { createPersonSchema } from '~/utils/structured-data'
+
 const { t, locale } = useI18n()
+const runtimeConfig = useRuntimeConfig()
 const { content } = useAboutContent()
 const { items: experiences } = useExperienceList()
-const career = computed(() => experiences.value.filter((item) => item.employmentType !== 'OTHER').slice(0, 5))
-const capabilities = computed(() => content.value.capabilities.items)
-const runtimeConfig = useRuntimeConfig()
+
+const heroLines = computed(() => splitHeadlineLines(content.value.hero.headline))
+const career = computed(() =>
+  sortExperiences(experiences.value.filter((item) => item.employmentType !== 'OTHER')),
+)
+
 const canonicalUrl = computed(() => new URL('/about', runtimeConfig.public.siteUrl).toString())
-const title = computed(() => `${t('portfolio.about.title')} — ESON`)
+const pageTitle = computed(() => `${t('about.pageTitle')} — ESON`)
+const description = computed(() => content.value.hero.lead)
+const personJsonLd = computed(() =>
+  createPersonSchema({
+    name: 'ESON',
+    jobTitle: content.value.hero.headline.join(' '),
+    url: canonicalUrl.value,
+    description: description.value,
+  }),
+)
 
 useSeoMeta({
-  title: () => title.value,
-  description: () => content.value.hero.lead,
-  ogTitle: () => title.value,
-  ogDescription: () => content.value.hero.lead,
+  title: () => pageTitle.value,
+  description: () => description.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => description.value,
   ogType: 'profile',
   ogUrl: () => canonicalUrl.value,
   twitterCard: 'summary_large_image',
-  twitterTitle: () => title.value,
-  twitterDescription: () => content.value.hero.lead,
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => description.value,
 })
 
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
-  htmlAttrs: { lang: locale.value },
+  script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(personJsonLd.value) }],
 }))
 </script>
 
 <template>
-  <div class="site-wrap">
-    <header class="site-about-head">
-      <div>
-        <p class="site-kicker">{{ t('portfolio.about.kicker') }}</p>
-        <h1 class="site-heading">{{ t('portfolio.about.title') }}</h1>
-        <p class="site-copy mt-4">{{ content.hero.lead }}</p>
-      </div>
-      <aside class="site-about-head__aside">
-        <p class="site-section-label">{{ t('portfolio.about.workingMode') }}</p>
-        <strong>{{ content.philosophy.title }}</strong>
-        <p class="site-copy-small">{{ content.philosophy.lede }}</p>
-      </aside>
+  <div class="aurora-wrap-narrow relative z-10 pb-10">
+    <header class="py-16 md:py-28">
+      <p class="mb-6 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+        {{ content.hero.kicker }}
+      </p>
+      <h1 class="text-4xl font-bold leading-[1.05] tracking-tight text-fog md:text-6xl">
+        <template v-for="(line, index) in heroLines" :key="index">
+          <br v-if="index > 0">
+          {{ line.before }}<span class="aurora-text">{{ line.accent }}</span>
+        </template>
+      </h1>
+      <p class="mt-8 max-w-3xl text-lg leading-relaxed text-mist md:text-xl">
+        {{ content.hero.lead }}
+      </p>
     </header>
 
-    <section class="site-about-capabilities" aria-labelledby="about-capabilities-title">
-      <p class="site-kicker">{{ t('portfolio.about.capabilities') }}</p>
-      <h2 id="about-capabilities-title" class="site-heading">{{ content.capabilities.title }}</h2>
-      <div class="site-about-capability-grid">
-        <article v-for="(item, index) in capabilities" :key="item.id" class="site-about-capability">
-          <span class="site-about-capability__index">0{{ index + 1 }}</span>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.description }}</p>
-          <small>{{ item.technologies.slice(0, 4).join(' · ') }}</small>
-        </article>
+    <section class="grid gap-10 lg:grid-cols-[220px_1fr] lg:gap-12">
+      <div>
+        <h2 class="font-aurora-mono text-sm font-bold uppercase tracking-widest text-haze lg:sticky lg:top-32">
+          {{ t('about.journeyLabel') }}
+        </h2>
+      </div>
+      <StoryTimeline :items="career" />
+    </section>
+
+    <section class="mt-24 md:mt-32">
+      <div class="rounded-[24px] border border-hairline bg-panel p-8 md:p-12">
+        <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+          {{ t('about.philosophyEyebrow') }}
+        </p>
+        <h2 class="text-3xl font-bold text-fog">{{ content.philosophy.title }}</h2>
+        <p v-if="content.philosophy.lede" class="mt-3 max-w-2xl leading-relaxed text-mist">
+          {{ content.philosophy.lede }}
+        </p>
+
+        <div class="mt-10 grid gap-8 md:grid-cols-2">
+          <div v-for="(principle, index) in content.philosophy.principles" :key="principle.id">
+            <p class="mb-2 font-aurora-mono text-xs uppercase tracking-wider text-haze">
+              {{ String(index + 1).padStart(2, '0') }}. {{ principle.title }}
+            </p>
+            <p class="leading-relaxed text-mist">{{ principle.body }}</p>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="site-timeline" aria-labelledby="about-timeline-title">
-      <p class="site-kicker">{{ t('portfolio.about.experience') }}</p>
-      <h2 id="about-timeline-title">{{ t('portfolio.about.experienceTitle') }}</h2>
-      <ol class="site-timeline__items">
-        <li v-for="entry in career" :key="entry.id" class="site-timeline__item">
-          <span class="site-timeline__dot" aria-hidden="true" />
-          <span class="site-timeline__period">{{ entry.period || '—' }}</span>
-          <span class="site-timeline__title">{{ entry.title }} · {{ entry.organization }}</span>
-          <span class="site-timeline__detail">{{ entry.summary }}</span>
-        </li>
-      </ol>
-    </section>
+    <section class="mt-24 md:mt-32">
+      <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+        {{ t('about.capabilitiesEyebrow') }}
+      </p>
+      <h2 class="text-3xl font-bold text-fog">{{ content.capabilities.title }}</h2>
+      <p v-if="content.capabilities.lede" class="mt-3 max-w-2xl leading-relaxed text-mist">
+        {{ content.capabilities.lede }}
+      </p>
 
-    <section class="site-about-cta">
-      <p>{{ content.philosophy.principles.at(-1)?.body }}</p>
-      <div class="flex flex-wrap gap-3">
-        <NuxtLink class="site-button site-button--secondary" to="/work">
-          {{ t('portfolio.about.projects') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-        </NuxtLink>
-        <NuxtLink class="site-button site-button--primary" to="/experience">
-          {{ t('portfolio.about.fullExperience') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-        </NuxtLink>
+      <div class="mt-10 grid gap-6 md:grid-cols-2">
+        <article
+          v-for="(item, index) in content.capabilities.items"
+          :key="item.id"
+          class="aurora-card"
+        >
+          <p class="font-aurora-mono text-xs text-haze">{{ String(index + 1).padStart(2, '0') }}</p>
+          <h3 class="mt-3 text-lg font-semibold text-fog">{{ item.title }}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-mist">{{ item.description }}</p>
+          <div v-if="item.technologies.length" class="mt-4 flex flex-wrap gap-2">
+            <span v-for="technology in item.technologies" :key="technology" class="aurora-chip">
+              {{ technology }}
+            </span>
+          </div>
+        </article>
       </div>
     </section>
   </div>

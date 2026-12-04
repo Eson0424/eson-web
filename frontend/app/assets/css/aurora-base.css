@@ -1,0 +1,125 @@
+/*
+ * Dark Aurora base layer.
+ *
+ * Scoped to the public layout (html.aurora-html / body.aurora-body / .aurora-site)
+ * so the Admin surface keeps its existing light/dark semantic tokens.
+ * Everything lives in @layer base so Tailwind utilities can override colors.
+ */
+
+@layer base {
+  .aurora-html {
+    background-color: #0b0d12;
+    color-scheme: dark;
+    scrollbar-color: #2d3139 #0b0d12;
+    scrollbar-gutter: stable;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .aurora-html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .aurora-body {
+    background: #0b0d12;
+    color: #e8ecf1;
+    font-family: var(--font-aurora-sans);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.6;
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .aurora-site {
+    background: #0b0d12;
+    color: #e8ecf1;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-aurora-sans);
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  .aurora-site ::selection {
+    background: rgba(20, 184, 166, 0.3);
+    color: #ffffff;
+  }
+
+  .aurora-site :focus-visible {
+    outline: 2px solid var(--color-aurora-teal);
+    outline-offset: 3px;
+  }
+
+  .aurora-site :where(a) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .aurora-site :where(h1, h2, h3, h4) {
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .aurora-site :where(p) {
+    text-wrap: pretty;
+  }
+
+  .aurora-site :where(img) {
+    background-color: #10131a;
+    max-width: 100%;
+  }
+
+  .aurora-site :where(button, a, input, textarea, select) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .aurora-site :where(button) {
+    cursor: pointer;
+  }
+
+  .aurora-site :where(button:disabled) {
+    cursor: default;
+  }
+
+  .aurora-body ::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  .aurora-body ::-webkit-scrollbar-track {
+    background: #0b0d12;
+  }
+
+  .aurora-body ::-webkit-scrollbar-thumb {
+    background: #2d3139;
+    border-radius: 3px;
+  }
+}
+
+@layer components {
+  .aurora-skip-link {
+    background: #e8ecf1;
+    color: #0b0d12;
+    font-weight: 600;
+    left: 1rem;
+    padding: 0.75rem 1rem;
+    position: fixed;
+    top: 0.75rem;
+    transform: translateY(-200%);
+    transition: transform 160ms ease;
+    z-index: 300;
+  }
+
+  .aurora-skip-link:focus {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-skip-link {
+    transition: none;
+  }
+}

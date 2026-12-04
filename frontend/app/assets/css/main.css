@@ -1,9 +1,15 @@
 @import 'tailwindcss';
 
-/* ESON Penpot implementation. */
+/* ESON Penpot implementation (Admin + legacy compatibility). */
 @import './tokens.css';
 @import './base.css';
 @import './typography.css';
 @import './layout.css';
 @import './motion.css';
 @import './site.css';
+
+/* Dark Aurora public site. */
+@import './aurora-tokens.css';
+@import './aurora-base.css';
+@import './aurora-components.css';
+@import './aurora-motion.css';

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import siteFooter from '../../app/components/layout/SiteFooter.vue?raw'
+import siteFooter from '../../app/components/site/SiteFooter.vue?raw'
 import {
   ICP_BEIAN_LINK,
   SECURITY_BEIAN_ICON,

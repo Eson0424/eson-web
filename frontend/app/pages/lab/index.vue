@@ -2,32 +2,61 @@
 import { createCollectionPageSchema } from '~/utils/structured-data'
 
 const { t, locale } = useI18n()
-const { items } = useLabList()
 const runtimeConfig = useRuntimeConfig()
-const experiment = computed(() => items.value[0] ?? null)
+const { items } = useLabList()
+
+const heroLines = computed(() => {
+  const full = t('lab.heroTitle')
+  const accent = t('lab.heroAccent')
+  const accentIndex = full.indexOf(accent)
+
+  if (accentIndex < 0) {
+    return { first: full, second: '', accent: '', suffix: '' }
+  }
+
+  const prefix = full.slice(0, accentIndex).trimEnd()
+  const suffix = full.slice(accentIndex + accent.length)
+  const splitIndex = Math.max(prefix.lastIndexOf('，'), prefix.lastIndexOf(', '), prefix.lastIndexOf(' '))
+
+  if (splitIndex < 0) {
+    return { first: '', second: prefix, accent, suffix }
+  }
+
+  const isChineseComma = prefix[splitIndex] === '，'
+  return {
+    first: prefix.slice(0, splitIndex + (isChineseComma ? 1 : 0)).trimEnd(),
+    second: prefix.slice(splitIndex + 1).trimStart(),
+    accent,
+    suffix,
+  }
+})
+
 const canonicalUrl = computed(() => new URL('/lab', runtimeConfig.public.siteUrl).toString())
-const title = computed(() => `${t('portfolio.lab.title')} — ESON`)
-const collectionJsonLd = computed(() => createCollectionPageSchema({
-  name: title.value,
-  description: t('portfolio.lab.lede'),
-  url: canonicalUrl.value,
-  inLanguage: locale.value,
-  items: items.value.map((item) => ({
-    name: item.title,
-    url: new URL(`/lab/${item.slug}`, runtimeConfig.public.siteUrl).toString(),
-  })),
-}))
+const pageTitle = computed(() => `${t('lab.pageTitle')} — ESON`)
+const description = computed(() => t('lab.pageLede'))
+const collectionJsonLd = computed(() =>
+  createCollectionPageSchema({
+    name: pageTitle.value,
+    description: description.value,
+    url: canonicalUrl.value,
+    inLanguage: locale.value,
+    items: items.value.map((item) => ({
+      name: item.title,
+      url: new URL(`/lab/${item.slug}`, runtimeConfig.public.siteUrl).toString(),
+    })),
+  }),
+)
 
 useSeoMeta({
-  title: () => title.value,
-  description: () => t('portfolio.lab.lede'),
-  ogTitle: () => title.value,
-  ogDescription: () => t('portfolio.lab.lede'),
+  title: () => pageTitle.value,
+  description: () => description.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => description.value,
   ogType: 'website',
   ogUrl: () => canonicalUrl.value,
   twitterCard: 'summary_large_image',
-  twitterTitle: () => title.value,
-  twitterDescription: () => t('portfolio.lab.lede'),
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => description.value,
 })
 
 useHead(() => ({
@@ -37,51 +66,33 @@ useHead(() => ({
 </script>
 
 <template>
-  <div class="site-wrap">
-    <header class="site-lab-head">
-      <div>
-        <p class="site-kicker">{{ t('portfolio.lab.kicker') }}</p>
-        <h1 class="site-heading">{{ t('portfolio.lab.title') }}</h1>
-        <p class="site-copy mt-4 max-w-[780px]">{{ t('portfolio.lab.lede') }}</p>
-      </div>
-      <span v-if="experiment" class="site-status">{{ t(`lab.status.${experiment.status}`) }} · {{ experiment.year }}</span>
+  <div aria-hidden="true" class="aurora-lab-grid pointer-events-none fixed inset-0 z-0" />
+
+  <div class="aurora-wrap relative z-10 pb-10">
+    <header class="py-16 md:py-28">
+      <span class="mb-6 inline-block rounded-full border border-hairline bg-white/5 px-3 py-1 font-aurora-mono text-[10px] font-bold uppercase tracking-[0.2em] text-aurora-teal">
+        {{ t('lab.sandbox') }}
+      </span>
+      <h1 class="max-w-4xl text-4xl font-extrabold leading-[0.95] tracking-tighter text-fog md:text-6xl lg:text-7xl">
+        {{ heroLines.first }}<br>
+        {{ heroLines.second }}<span class="text-aurora-blue">{{ heroLines.accent }}</span>{{ heroLines.suffix }}
+      </h1>
+      <p class="mt-8 max-w-2xl text-lg leading-relaxed text-mist md:text-xl">
+        {{ t('lab.pageLede') }}
+      </p>
     </header>
 
-    <section class="site-workflow" aria-labelledby="workflow-title">
-      <p class="site-kicker">{{ t('portfolio.lab.workflowEyebrow') }}</p>
-      <h2 id="workflow-title">{{ t('portfolio.lab.workflowTitle') }}</h2>
-      <ol class="site-workflow__steps">
-        <li v-for="step in 4" :key="step" class="site-workflow__step">
-          <span class="site-section-label">0{{ step }} / {{ t(`portfolio.lab.step${step}Label`) }}</span>
-          <h3>{{ t(`portfolio.lab.step${step}Title`) }}</h3>
-          <p>{{ t(`portfolio.lab.step${step}Copy`) }}</p>
-        </li>
-      </ol>
-    </section>
+    <section class="grid grid-cols-1 gap-x-12 gap-y-20 md:grid-cols-2">
+      <LabCard v-for="(item, index) in items" :key="item.id" :index="index" :item="item" />
 
-    <section class="site-lab-notes" aria-labelledby="lab-notes-title">
-      <p class="site-kicker">{{ t('portfolio.lab.notes') }}</p>
-      <h2 id="lab-notes-title" class="site-heading">{{ t('portfolio.lab.notes') }}</h2>
-      <div class="site-lab-notes__grid">
-        <article v-for="index in 3" :key="index" class="site-lab-note">
-          <span class="site-about-capability__index">0{{ index }}</span>
-          <h3>{{ t(`portfolio.lab.note${index}`) }}</h3>
-          <p>{{ t(`portfolio.lab.note${index}Copy`) }}</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="site-dark-panel site-lab-status">
-      <div>
-        <p class="site-delivery__label">{{ t('portfolio.lab.statusLabel') }}</p>
-        <p>{{ t('portfolio.lab.statusCopy') }}</p>
-      </div>
-      <NuxtLink v-if="experiment" class="site-button site-button--primary" :to="`/lab/${experiment.slug}`">
-        {{ t('portfolio.lab.openRecord') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-      </NuxtLink>
-      <NuxtLink v-else class="site-button site-button--primary" to="/contact">
-        {{ t('nav.contact') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-      </NuxtLink>
+      <article class="flex flex-col justify-center rounded-[24px] border-2 border-dashed border-hairline p-8 text-center md:p-10">
+        <h2 class="text-2xl font-bold text-fog">{{ t('lab.ctaTitle') }}</h2>
+        <p class="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-mist">{{ t('lab.ctaBody') }}</p>
+        <UiButton class="mx-auto mt-8" shape="pill" to="/contact">
+          {{ t('lab.ctaAction') }}
+          <span aria-hidden="true">↗</span>
+        </UiButton>
+      </article>
     </section>
   </div>
 </template>

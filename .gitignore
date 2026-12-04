@@ -65,6 +65,9 @@ $RECYCLE.BIN/
 start-local.ps1
 logs/
 
+# 本地 AI 会话记忆（memsearch 生成，属本机数据，不进仓库与发布包）
+.memsearch/
+
 # 本地素材目录（例如本地演示用的背景视频 / 背景图）：
 # 不是构建输入，也不属于发布产物（.dockerignore 同样不包含它）。
 #

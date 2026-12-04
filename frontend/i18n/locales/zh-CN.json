@@ -20,7 +20,9 @@
     "github": "GitHub",
     "demo": "在线演示",
     "visualPlaceholder": "{title}（暂无图片）",
-    "imageUnavailable": "暂无视觉素材"
+    "imageUnavailable": "暂无视觉素材",
+    "readMore": "阅读全文",
+    "viewAll": "查看全部"
   },
   "nav": {
     "home": "ESON 首页",
@@ -34,17 +36,29 @@
     "about": "关于",
     "experience": "经历",
     "contact": "联系",
-    "capabilities": "能力"
+    "capabilities": "能力",
+    "designSystem": "设计系统"
   },
   "footer": {
     "navLabel": "页脚导航",
     "socialLabel": "社交链接",
-    "rights": "保留所有权利"
+    "rights": "保留所有权利",
+    "ctaTitle": "有具体产品问题？",
+    "ctaText": "聊聊怎么把它推进到上线。",
+    "ctaAction": "联系 ESON",
+    "copyright": "© {year} ESON",
+    "backToTop": "返回顶部"
   },
   "a11y": {
     "skipToContent": "跳到主要内容",
     "opensInNewTab": "（在新标签页打开）",
-    "languageSwitcherLabel": "切换语言"
+    "languageSwitcherLabel": "切换语言",
+    "carouselLabel": "项目轮播",
+    "previousSlide": "上一项",
+    "nextSlide": "下一项",
+    "slideLabel": "第 {index} 项，共 {total} 项",
+    "terminalStats": "数据摘要",
+    "hoverPreview": "悬停预览"
   },
   "signal": {
     "projectStatus": {
@@ -170,7 +184,23 @@
     "emptyCapabilities": "暂无能力说明。",
     "emptyLab": "暂无已发布的实验。",
     "emptyWriting": "暂无已发布的文章。",
-    "emptyExperience": "暂无经历条目。"
+    "emptyExperience": "暂无经历条目。",
+    "viewExperience": "查看职业经历",
+    "statsExperience": "经验",
+    "statsProjects": "项目",
+    "statsWriting": "文章",
+    "statsFocus": "专注领域",
+    "stackLabel": "Current_Stack:",
+    "featuredEyebrow": "SELECTED WORK",
+    "featuredTitle": "精选项目",
+    "carouselLabel": "精选项目轮播",
+    "prevSlide": "上一个项目",
+    "nextSlide": "下一个项目",
+    "goToSlide": "第 {index} 项",
+    "scrollHint": "SWIPE →",
+    "terminalTitle": "eson{'@'}portfolio — 80×24",
+    "terminalCommand": "stats --summary",
+    "recentExperience": "近期经历"
   },
   "work": {
     "heroKicker": "WORK / ARCHIVE OF LIVE SYSTEMS",
@@ -203,7 +233,18 @@
     "emptyHint": "作品完成后会在这里发布。",
     "notFoundTitle": "找不到该项目",
     "notFoundMessage": "该项目不存在或尚未发布。",
-    "backToWork": "返回作品列表"
+    "backToWork": "返回作品列表",
+    "indexView": "INDEX_VIEW",
+    "titleAccent": "Selected Works",
+    "allProjects": "全部项目已展示",
+    "viewLab": "查看实验室实验",
+    "metaYear": "年份",
+    "metaStatus": "状态",
+    "metaStack": "技术栈",
+    "hoverPreview": "悬停预览",
+    "titleIndex": "作品索引",
+    "noLabel": "编号",
+    "projectLabel": "项目"
   },
   "lab": {
     "pageKicker": "实验室",
@@ -235,7 +276,15 @@
       "ongoing": "进行中",
       "research": "研究中",
       "paused": "已暂停"
-    }
+    },
+    "sandbox": "Experimental Sandbox",
+    "heroTitle": "有趣的失败，胜过无聊的成功。",
+    "heroAccent": "无聊的成功",
+    "ctaTitle": "你有更离谱的想法？",
+    "ctaBody": "不一定要能赚钱，也不一定要有逻辑。只要足够有趣，我们可以一起把它塞进实验室。",
+    "ctaAction": "投递脑洞",
+    "metaYear": "年份",
+    "metaStack": "技术栈"
   },
   "writing": {
     "pageKicker": "文章",
@@ -256,7 +305,9 @@
     "emptyHint": "文章发布后会出现在这里。",
     "notFoundTitle": "找不到该文章",
     "notFoundMessage": "该文章不存在或尚未发布。",
-    "backToWriting": "返回文章列表"
+    "backToWriting": "返回文章列表",
+    "archiveKicker": "ARCHIVE",
+    "titleAccent": "Writing"
   },
   "experience": {
     "pageKicker": "经历",
@@ -275,10 +326,19 @@
       "CONTRACT": "合同制",
       "SELF_EMPLOYED": "独立开发 / 自由职业",
       "OTHER": "其他"
-    }
+    },
+    "education": "教育",
+    "eyebrow": "CAREER / 轨迹"
   },
   "about": {
-    "pageTitle": "关于"
+    "pageTitle": "关于",
+    "journeyLabel": "MY JOURNEY / 轨迹",
+    "philosophyEyebrow": "HOW I WORK",
+    "capabilitiesEyebrow": "CAPABILITIES",
+    "capabilitiesTitle": "能力范围",
+    "ctaTitle": "想听听我的完整故事？",
+    "ctaLede": "或者我们聊聊你的想法。我一直在寻找能让事情变得更高效一点的项目。",
+    "ctaAction": "联系我"
   },
   "contact": {
     "pageTitle": "联系",
@@ -312,7 +372,10 @@
       "submitting": "正在发送…",
       "success": "已提交，消息已写入收件箱。",
       "error": "提交失败，请稍后重试。"
-    }
+    },
+    "eyebrow": "CONTACT",
+    "methodsLabel": "联系方式",
+    "formLabel": "联系表单"
   },
   "error": {
     "notFoundTitle": "页面不存在",
@@ -1147,5 +1210,36 @@
       "kicker": "WRITING / 文章",
       "title": "文章与记录"
     }
+  },
+  "designSystem": {
+    "navLabel": "设计系统导航",
+    "title": "设计系统",
+    "version": "v1.0.0",
+    "backHome": "返回首页",
+    "principles": "设计原则",
+    "colors": "色彩系统",
+    "spacing": "栅格与间距",
+    "components": "核心组件",
+    "feedback": "反馈组件",
+    "buttons": "按钮 Button",
+    "inputs": "输入框 Input",
+    "cards": "卡片 Card",
+    "modal": "对话框 Modal",
+    "tooltip": "提示 Tooltip",
+    "toast": "通知 Toast",
+    "baseStyles": "基础样式",
+    "sizes": "尺寸规格",
+    "states": "状态属性",
+    "preview": "预览",
+    "planned": "规划中",
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "ghost": "Ghost",
+    "disabled": "Disabled",
+    "loading": "Loading",
+    "example": "示例",
+    "principlesBody": "深色、克制、以内容为主。极光色只用于强调与状态，结构依靠细线、留白与等宽标签。",
+    "colorsBody": "背景、表面与文字层级固定；极光青、蓝、紫用于强调，状态必须同时有文字。",
+    "spacingBody": "4px 基础节奏，内容宽度 72rem，About 使用 64rem 阅读宽度。"
   }
 }

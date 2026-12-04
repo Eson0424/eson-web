@@ -1,0 +1,37 @@
+/*
+ * Dark Aurora design tokens.
+ *
+ * Public-site only. Admin keeps the existing semantic tokens in tokens.css
+ * (surface-ink / surface-paper) so this file must not override them.
+ */
+
+@theme {
+  /* Ground and surfaces */
+  --color-void: #0b0d12;
+  --color-panel: #10131a;
+  --color-raised: #1a1d24;
+
+  /* Foreground */
+  --color-fog: #e8ecf1;
+  --color-mist: #a3adbb;
+  --color-haze: #7c8796;
+  --color-haze-decor: #6e7784;
+
+  /* Structure */
+  --color-hairline: rgba(148, 163, 184, 0.14);
+
+  /* Aurora accents */
+  --color-aurora-teal: #5eead4;
+  --color-aurora-blue: #60a5fa;
+  --color-aurora-violet: #a78bfa;
+  --color-signal: #14b8a6;
+
+  /* Decorative terminal dots only; never semantic status */
+  --color-terminal-red: #ff5f57;
+  --color-terminal-amber: #feb62c;
+  --color-terminal-green: #28c840;
+
+  /* Typography */
+  --font-aurora-sans: 'Inter', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-aurora-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace;
+}

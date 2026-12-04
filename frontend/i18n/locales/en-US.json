@@ -20,7 +20,9 @@
     "github": "GitHub",
     "demo": "Live demo",
     "visualPlaceholder": "{title} (image not available)",
-    "imageUnavailable": "No visual asset"
+    "imageUnavailable": "No visual asset",
+    "readMore": "Read more",
+    "viewAll": "View all"
   },
   "nav": {
     "home": "ESON home",
@@ -34,17 +36,29 @@
     "about": "About",
     "experience": "Experience",
     "contact": "Contact",
-    "capabilities": "Capabilities"
+    "capabilities": "Capabilities",
+    "designSystem": "Design System"
   },
   "footer": {
     "navLabel": "Footer",
     "socialLabel": "Social links",
-    "rights": "All rights reserved"
+    "rights": "All rights reserved",
+    "ctaTitle": "Have a product question?",
+    "ctaText": "Let's talk about getting it live.",
+    "ctaAction": "Contact ESON",
+    "copyright": "© {year} ESON",
+    "backToTop": "Back to top"
   },
   "a11y": {
     "skipToContent": "Skip to main content",
     "opensInNewTab": "(opens in a new tab)",
-    "languageSwitcherLabel": "Change language"
+    "languageSwitcherLabel": "Change language",
+    "carouselLabel": "Item carousel",
+    "previousSlide": "Previous item",
+    "nextSlide": "Next item",
+    "slideLabel": "Item {index} of {total}",
+    "terminalStats": "Stats summary",
+    "hoverPreview": "Hover preview"
   },
   "signal": {
     "projectStatus": {
@@ -170,7 +184,23 @@
     "emptyCapabilities": "No capabilities listed yet.",
     "emptyLab": "No experiments are published yet.",
     "emptyWriting": "No articles are published yet.",
-    "emptyExperience": "No experience entries yet."
+    "emptyExperience": "No experience entries yet.",
+    "viewExperience": "View experience",
+    "statsExperience": "Experience",
+    "statsProjects": "Projects",
+    "statsWriting": "Writing",
+    "statsFocus": "Focus areas",
+    "stackLabel": "Current_Stack:",
+    "featuredEyebrow": "SELECTED WORK",
+    "featuredTitle": "Selected work",
+    "carouselLabel": "Selected work carousel",
+    "prevSlide": "Previous project",
+    "nextSlide": "Next project",
+    "goToSlide": "Go to item {index}",
+    "scrollHint": "SWIPE →",
+    "terminalTitle": "eson{'@'}portfolio — 80×24",
+    "terminalCommand": "stats --summary",
+    "recentExperience": "Recent experience"
   },
   "work": {
     "heroKicker": "WORK / ARCHIVE OF LIVE SYSTEMS",
@@ -203,7 +233,18 @@
     "emptyHint": "Projects appear here once they are published.",
     "notFoundTitle": "Work not found",
     "notFoundMessage": "This project does not exist or has not been published.",
-    "backToWork": "All work"
+    "backToWork": "All work",
+    "indexView": "INDEX_VIEW",
+    "titleAccent": "Selected Works",
+    "allProjects": "All projects shown",
+    "viewLab": "View lab experiments",
+    "metaYear": "Year",
+    "metaStatus": "Status",
+    "metaStack": "Stack",
+    "hoverPreview": "Hover preview",
+    "titleIndex": "Work index",
+    "noLabel": "No.",
+    "projectLabel": "Project Title"
   },
   "lab": {
     "pageKicker": "Lab",
@@ -235,7 +276,15 @@
       "ongoing": "Ongoing",
       "research": "Research",
       "paused": "Paused"
-    }
+    },
+    "sandbox": "Experimental Sandbox",
+    "heroTitle": "Interesting failures beat boring success.",
+    "heroAccent": "boring success",
+    "ctaTitle": "Got a stranger idea?",
+    "ctaBody": "It does not have to make money or even make sense. If it is interesting enough, we can put it in the lab.",
+    "ctaAction": "Send an idea",
+    "metaYear": "Year",
+    "metaStack": "Stack"
   },
   "writing": {
     "pageKicker": "Writing",
@@ -256,7 +305,9 @@
     "emptyHint": "Articles appear here once they are published.",
     "notFoundTitle": "Article not found",
     "notFoundMessage": "This article does not exist or has not been published.",
-    "backToWriting": "All writing"
+    "backToWriting": "All writing",
+    "archiveKicker": "ARCHIVE",
+    "titleAccent": "Writing"
   },
   "experience": {
     "pageKicker": "Experience",
@@ -275,10 +326,19 @@
       "CONTRACT": "Contract",
       "SELF_EMPLOYED": "Independent / Freelance",
       "OTHER": "Other"
-    }
+    },
+    "education": "Education",
+    "eyebrow": "CAREER"
   },
   "about": {
-    "pageTitle": "About"
+    "pageTitle": "About",
+    "journeyLabel": "MY JOURNEY",
+    "philosophyEyebrow": "HOW I WORK",
+    "capabilitiesEyebrow": "CAPABILITIES",
+    "capabilitiesTitle": "Capability scope",
+    "ctaTitle": "Want the full story?",
+    "ctaLede": "Or tell me what you're building. I'm always looking for projects that make things work a little better.",
+    "ctaAction": "Get in touch"
   },
   "contact": {
     "pageTitle": "Contact",
@@ -312,7 +372,10 @@
       "submitting": "Sending…",
       "success": "Submitted — your message is stored in the inbox.",
       "error": "The message could not be submitted. Try again shortly."
-    }
+    },
+    "eyebrow": "CONTACT",
+    "methodsLabel": "Contact channels",
+    "formLabel": "Contact form"
   },
   "error": {
     "notFoundTitle": "Page not found",
@@ -1147,5 +1210,36 @@
       "kicker": "WRITING / NOTES",
       "title": "Writing and notes"
     }
+  },
+  "designSystem": {
+    "navLabel": "Design system navigation",
+    "title": "Design system",
+    "version": "v1.0.0",
+    "backHome": "Back home",
+    "principles": "Principles",
+    "colors": "Color",
+    "spacing": "Grid & spacing",
+    "components": "Components",
+    "feedback": "Feedback",
+    "buttons": "Button",
+    "inputs": "Input",
+    "cards": "Card",
+    "modal": "Modal",
+    "tooltip": "Tooltip",
+    "toast": "Toast",
+    "baseStyles": "Base styles",
+    "sizes": "Sizes",
+    "states": "States",
+    "preview": "Preview",
+    "planned": "Planned",
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "ghost": "Ghost",
+    "disabled": "Disabled",
+    "loading": "Loading",
+    "example": "Example",
+    "principlesBody": "Dark, restrained and content-led. Aurora color is reserved for emphasis and status; structure comes from hairlines, space and mono labels.",
+    "colorsBody": "Background, surface and text levels are fixed. Aurora teal, blue and violet mark emphasis; status always carries text.",
+    "spacingBody": "A 4px base rhythm, 72rem content width, and a 64rem reading width on About."
   }
 }

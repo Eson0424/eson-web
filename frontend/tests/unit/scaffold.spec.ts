@@ -50,18 +50,17 @@ describe('frontend stack', () => {
 })
 
 describe('home page structure', () => {
-  it('uses the Penpot hero and reads project, lab, experience and capabilities from local content', () => {
-    expect(homePage).toContain('site-home-hero')
+  it('uses the Dark Aurora hero and reads work, experience and writing from local content', () => {
+    expect(homePage).toContain('aurora-terminal')
+    expect(homePage).toContain('TechTicker')
     expect(homePage).toContain("useWorkList()")
-    expect(homePage).toContain("useLabList()")
     expect(homePage).toContain("useExperienceList()")
-    expect(homePage).toContain("useAboutContent()")
-    expect(homePage).toContain("t('portfolio.home.title')")
+    expect(homePage).toContain("useWritingList()")
+    expect(homePage).toContain("t('home.featuredTitle')")
   })
 
-  it('presents project evidence before secondary home sections', () => {
-    expect(homePage.indexOf('site-home-featured')).toBeGreaterThan(homePage.indexOf('site-home-hero'))
-    expect(homePage.indexOf('site-home-featured')).toBeLessThan(homePage.indexOf('site-practice'))
-    expect(homePage).toContain('`/work/${featured.slug}`')
+  it('presents project evidence after the hero and links to the case study', () => {
+    expect(homePage.indexOf('WorkCarousel')).toBeGreaterThan(homePage.indexOf('aurora-terminal'))
+    expect(homePage).toContain('`/work/${item.slug}`')
   })
 })

@@ -6,8 +6,8 @@ const { error } = defineProps<{
 }>()
 
 const { locale, t } = useI18n()
+
 const ERROR_LINKS = [
-  { to: '/', key: 'backHome' },
   { to: '/work', key: 'work' },
   { to: '/lab', key: 'lab' },
   { to: '/writing', key: 'writing' },
@@ -34,16 +34,31 @@ useHead({
 
 <template>
   <NuxtLayout>
-    <section class="site-error">
-      <p class="site-kicker">{{ statusCode }} / {{ isNotFound ? 'NOT FOUND' : 'ERROR' }}</p>
-      <h1>{{ title }}</h1>
-      <p class="site-copy">{{ message }}</p>
-      <button class="site-button site-button--primary" type="button" @click="backToHome">
-        {{ t('error.backHome') }} <span aria-hidden="true" class="site-button__arrow">↗</span>
-      </button>
-      <nav class="site-error__links" :aria-label="t('nav.primaryLabel')">
-        <NuxtLink v-for="link in ERROR_LINKS" :key="link.to" :to="link.to">{{ t(`error.${link.key}`) }} ↗</NuxtLink>
+    <section class="aurora-wrap-narrow relative z-10 flex min-h-[70vh] flex-col justify-center py-20">
+      <p class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+        {{ statusCode }} / {{ isNotFound ? 'NOT_FOUND' : 'ERROR' }}
+      </p>
+      <h1 class="mt-6 text-5xl font-bold tracking-tight text-fog md:text-7xl">
+        {{ title }}
+      </h1>
+      <p class="mt-6 max-w-xl text-lg leading-relaxed text-mist">{{ message }}</p>
+
+      <div class="mt-10 flex flex-wrap gap-4">
+        <UiButton size="lg" type="button" @click="backToHome">
+          {{ t('error.backHome') }}
+          <span aria-hidden="true">↗</span>
+        </UiButton>
+        <UiButton size="lg" to="/work" variant="secondary">
+          {{ t('nav.work') }}
+          <span aria-hidden="true">↗</span>
+        </UiButton>
+      </div>
+
+      <nav class="mt-12 flex flex-wrap gap-6 font-aurora-mono text-xs uppercase tracking-widest text-haze">
+        <NuxtLink v-for="link in ERROR_LINKS" :key="link.to" :to="link.to" class="hover:text-fog">
+          {{ t(`error.${link.key}`) }} ↗
+        </NuxtLink>
       </nav>
-      </section>
+    </section>
   </NuxtLayout>
 </template>
