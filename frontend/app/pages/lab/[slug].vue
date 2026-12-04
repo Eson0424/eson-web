@@ -91,7 +91,7 @@ useHead(() => ({
   <article class="aurora-wrap-narrow relative z-10 pb-10">
     <header class="py-14 md:py-24">
       <NuxtLink
-        class="inline-flex items-center gap-2 font-aurora-mono text-xs uppercase tracking-widest text-haze transition-colors hover:text-fog"
+        class="inline-flex min-h-6 items-center gap-2 font-aurora-mono text-xs uppercase tracking-widest text-haze transition-colors hover:text-fog"
         to="/lab"
       >
         ← {{ t('lab.backToLab') }}
@@ -122,7 +122,7 @@ useHead(() => ({
         <a
           v-if="detail.projectUrl"
           :href="detail.projectUrl"
-          class="inline-flex items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
+          class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
         >
@@ -131,7 +131,7 @@ useHead(() => ({
         <a
           v-if="detail.githubUrl"
           :href="detail.githubUrl"
-          class="inline-flex items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
+          class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
         >
@@ -140,7 +140,7 @@ useHead(() => ({
         <a
           v-if="detail.demoUrl"
           :href="detail.demoUrl"
-          class="inline-flex items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
+          class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
         >
@@ -212,7 +212,7 @@ useHead(() => ({
         </p>
         <p class="mt-3 text-lg font-semibold text-fog">{{ nextExperiment.title }}</p>
       </NuxtLink>
-      <NuxtLink v-else class="text-sm font-semibold text-fog hover:text-aurora-teal" to="/lab">
+      <NuxtLink v-else class="inline-flex min-h-6 items-center text-sm font-semibold text-fog hover:text-aurora-teal" to="/lab">
         ← {{ t('lab.backToLab') }}
       </NuxtLink>
     </nav>

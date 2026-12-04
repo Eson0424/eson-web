@@ -58,7 +58,7 @@ const statusLabel = computed(() => {
     </div>
 
     <NuxtLink
-      class="inline-flex items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
+      class="inline-flex min-h-11 items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
       :to="`/lab/${item.slug}`"
     >
       {{ t('lab.viewExperiment') }}

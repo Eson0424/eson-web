@@ -129,8 +129,11 @@
     font-size: 0.9375rem;
     font-weight: 500;
     min-height: 44px;
+    /* WCAG 2.5.8：英文短标签（Lab）宽度不足 24px 时补齐命中区域。 */
+    min-width: 24px;
     padding-block: 0.25rem;
     position: relative;
+    text-align: center;
     transition: color 160ms ease;
   }
 

@@ -134,7 +134,7 @@ useHead(() => ({
   <article class="aurora-wrap-narrow relative z-10 pb-10">
     <header class="py-14 md:py-24">
       <NuxtLink
-        class="inline-flex items-center gap-2 font-aurora-mono text-xs uppercase tracking-widest text-haze transition-colors hover:text-fog"
+        class="inline-flex min-h-6 items-center gap-2 font-aurora-mono text-xs uppercase tracking-widest text-haze transition-colors hover:text-fog"
         to="/writing"
       >
         ← {{ t('writing.backToWriting') }}
@@ -230,7 +230,7 @@ useHead(() => ({
         </h2>
         <ul class="space-y-3">
           <li v-for="item in related" :key="item.id">
-            <NuxtLink class="font-semibold text-fog hover:text-aurora-teal" :to="`/writing/${item.slug}`">
+            <NuxtLink class="inline-flex min-h-6 items-center font-semibold text-fog hover:text-aurora-teal" :to="`/writing/${item.slug}`">
               {{ item.title }} ↗
             </NuxtLink>
           </li>
