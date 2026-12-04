@@ -352,9 +352,12 @@
   }
 
   .aurora-footer__links a {
-    min-height: 44px;
     align-items: center;
     display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    /* 短标签（en-US 的 Lab）也要满足 24px 最小命中宽度。 */
+    min-width: 24px;
   }
 
   .aurora-footer__links a:hover {
