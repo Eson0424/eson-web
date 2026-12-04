@@ -210,7 +210,7 @@ useHead(() => ({
         :to="`/work/${previous.slug}`"
         class="aurora-card aurora-card--hover"
       >
-        <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+        <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
           ← {{ t('work.previousProject') }}
         </p>
         <p class="mt-3 text-lg font-semibold text-fog">{{ previous.title }}</p>
@@ -220,7 +220,7 @@ useHead(() => ({
         :to="`/work/${next.slug}`"
         class="aurora-card aurora-card--hover md:col-start-2 md:text-right"
       >
-        <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+        <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
           {{ t('work.nextProject') }} →
         </p>
         <p class="mt-3 text-lg font-semibold text-fog">{{ next.title }}</p>

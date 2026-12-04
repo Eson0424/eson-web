@@ -18,7 +18,7 @@ const TONE_CLASSES = {
 <template>
   <span
     :class="[
-      'inline-flex items-center gap-2 rounded-full border px-3 py-1 font-aurora-mono text-[11px] font-bold uppercase tracking-wider',
+      'inline-flex items-center gap-2 rounded-full border px-3 py-1 font-aurora-mono text-[12px] font-bold uppercase tracking-wider',
       TONE_CLASSES[tone],
     ]"
   >

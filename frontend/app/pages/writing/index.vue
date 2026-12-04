@@ -79,7 +79,7 @@ useHead(() => ({
           </div>
         </div>
 
-        <span class="font-aurora-mono text-[11px] text-haze md:text-right">
+        <span class="font-aurora-mono text-[12px] text-haze md:text-right">
           {{ t('writing.readingTime', { minutes: item.readingTimeMinutes }) }}
         </span>
       </NuxtLink>

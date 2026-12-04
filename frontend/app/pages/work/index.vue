@@ -61,7 +61,7 @@ useHead(() => ({
     </header>
 
     <section class="pb-16 md:pb-24" :aria-label="t('work.titleIndex')">
-      <div class="hidden grid-cols-[60px_80px_1fr_240px_100px] gap-4 border-b border-hairline pb-4 font-aurora-mono text-[10px] uppercase tracking-widest text-haze md:grid">
+      <div class="hidden grid-cols-[60px_80px_1fr_240px_100px] gap-4 border-b border-hairline pb-4 font-aurora-mono text-[12px] uppercase tracking-widest text-haze md:grid">
         <span>{{ t('work.noLabel') }}</span>
         <span>{{ t('work.metaYear') }}</span>
         <span>{{ t('work.projectLabel') }}</span>

@@ -193,12 +193,12 @@ useHead(() => ({
       <section class="border-t border-hairline py-16 md:py-24">
         <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="mb-2 font-aurora-mono text-[11px] uppercase tracking-[0.2em] text-haze">
+            <p class="mb-2 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-haze">
               {{ t('home.recentExperience') }}
             </p>
             <h2 class="text-2xl font-semibold text-fog">{{ t('experience.listTitle') }}</h2>
           </div>
-          <NuxtLink class="text-sm font-medium text-mist transition-colors hover:text-fog" to="/experience">
+          <NuxtLink class="inline-flex min-h-11 items-center text-sm font-medium text-mist transition-colors hover:text-fog" to="/experience">
             {{ t('common.viewAll') }} ↗
           </NuxtLink>
         </div>
@@ -233,7 +233,7 @@ useHead(() => ({
                   <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
                   <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
                   <span class="h-2.5 w-2.5 rounded-full bg-[#2D3139]" />
-                  <span class="ml-3 font-aurora-mono text-[10px] text-haze">{{ item.slug }}.log</span>
+                  <span class="ml-3 font-aurora-mono text-[12px] text-haze">{{ item.slug }}.log</span>
                 </div>
                 <div
                   class="flex h-56 flex-col justify-end gap-2 p-6 md:h-64"
@@ -262,7 +262,7 @@ useHead(() => ({
                   </span>
                 </div>
                 <NuxtLink
-                  class="inline-flex items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
+                  class="inline-flex min-h-11 items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
                   :to="`/work/${item.slug}`"
                 >
                   {{ t('work.viewCaseStudy') }}

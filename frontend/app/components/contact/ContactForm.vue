@@ -86,7 +86,7 @@ async function handleSubmit() {
         :key="field.id"
         :class="['flex flex-col gap-2', field.type === 'textarea' && 'md:col-span-2']"
       >
-        <label :for="fieldId(field.id)" class="font-aurora-mono text-[11px] uppercase tracking-wider text-mist">
+        <label :for="fieldId(field.id)" class="font-aurora-mono text-[12px] uppercase tracking-wider text-mist">
           {{ t(`contact.form.fields.${field.id}`) }}
           <span aria-hidden="true" class="text-aurora-teal">*</span>
         </label>

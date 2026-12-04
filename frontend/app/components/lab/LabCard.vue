@@ -51,7 +51,7 @@ const statusLabel = computed(() => {
       <span
         v-for="technology in item.technologies"
         :key="technology"
-        class="font-aurora-mono text-[11px] text-haze"
+        class="font-aurora-mono text-[12px] text-haze"
       >
         #{{ technology }}
       </span>

@@ -61,11 +61,11 @@ const FOOTER_LINKS = [
           </NuxtLink>
         </nav>
 
-        <span class="font-aurora-mono text-[11px] uppercase tracking-[0.16em]">
+        <span class="font-aurora-mono text-[12px] uppercase tracking-[0.16em]">
           {{ t('footer.copyright', { year }) }}
         </span>
 
-        <a class="font-aurora-mono text-[11px] uppercase tracking-[0.16em] text-haze transition-colors hover:text-fog" href="#top">
+        <a class="inline-flex min-h-11 items-center font-aurora-mono text-[12px] uppercase tracking-[0.16em] text-haze transition-colors hover:text-fog" href="#top">
           {{ t('footer.backToTop') }} ↑
         </a>
       </div>

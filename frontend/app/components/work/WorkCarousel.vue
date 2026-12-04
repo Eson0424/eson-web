@@ -62,7 +62,7 @@ function handleKeydown(event: KeyboardEvent) {
   <section v-if="items.length" :aria-label="t('home.carouselLabel')">
     <div class="mb-8 flex items-end justify-between gap-6">
       <div>
-        <p v-if="eyebrow" class="mb-2 font-aurora-mono text-[11px] uppercase tracking-[0.2em] text-haze">
+        <p v-if="eyebrow" class="mb-2 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-haze">
           {{ eyebrow }}
         </p>
         <h2 class="text-2xl font-semibold text-fog">{{ title ?? t('home.featuredTitle') }}</h2>

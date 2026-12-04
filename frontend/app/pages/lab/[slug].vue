@@ -207,7 +207,7 @@ useHead(() => ({
         :to="`/lab/${nextExperiment.slug}`"
         class="aurora-card aurora-card--hover block"
       >
-        <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+        <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
           {{ t('lab.nextExperiment') }} →
         </p>
         <p class="mt-3 text-lg font-semibold text-fog">{{ nextExperiment.title }}</p>

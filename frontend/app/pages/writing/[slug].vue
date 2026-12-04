@@ -162,7 +162,7 @@ useHead(() => ({
       </div>
 
       <nav v-if="toc.length" class="mt-10 border-l border-hairline pl-5" :aria-label="t('writing.articleContent')">
-        <p class="mb-3 font-aurora-mono text-[10px] uppercase tracking-[0.2em] text-haze">
+        <p class="mb-3 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-haze">
           {{ t('writing.articleContent') }}
         </p>
         <a
@@ -196,7 +196,7 @@ useHead(() => ({
           <footer v-if="block.attribution" class="mt-2 text-sm text-haze">{{ block.attribution }}</footer>
         </blockquote>
         <figure v-else-if="block.kind === 'code'">
-          <figcaption v-if="block.language" class="mb-2 font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+          <figcaption v-if="block.language" class="mb-2 font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
             {{ block.language }}
           </figcaption>
           <pre><code>{{ block.code }}</code></pre>
@@ -211,13 +211,13 @@ useHead(() => ({
 
       <nav class="mt-8 grid gap-4 md:grid-cols-2" :aria-label="t('writing.articleNavigationLabel')">
         <NuxtLink v-if="previous" :to="`/writing/${previous.slug}`" class="aurora-card aurora-card--hover">
-          <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+          <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
             ← {{ t('writing.previousArticle') }}
           </p>
           <p class="mt-2 font-semibold text-fog">{{ previous.title }}</p>
         </NuxtLink>
         <NuxtLink v-if="next" :to="`/writing/${next.slug}`" class="aurora-card aurora-card--hover md:text-right">
-          <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+          <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
             {{ t('writing.nextArticle') }} →
           </p>
           <p class="mt-2 font-semibold text-fog">{{ next.title }}</p>
@@ -225,7 +225,7 @@ useHead(() => ({
       </nav>
 
       <section v-if="related.length" class="mt-12">
-        <h2 class="mb-4 font-aurora-mono text-[10px] uppercase tracking-[0.2em] text-haze">
+        <h2 class="mb-4 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-haze">
           {{ t('writing.relatedWriting') }}
         </h2>
         <ul class="space-y-3">

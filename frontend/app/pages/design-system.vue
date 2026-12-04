@@ -52,12 +52,12 @@ useSeoMeta({
 <template>
   <div class="aurora-wrap grid gap-12 py-14 lg:grid-cols-[240px_1fr] lg:gap-16 lg:py-20">
     <aside class="aurora-design-sidebar lg:sticky lg:top-28 lg:self-start">
-      <p class="mb-6 font-aurora-mono text-[10px] uppercase tracking-[0.2em] text-aurora-teal">
+      <p class="mb-6 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-aurora-teal">
         ESON / DESIGN SYSTEM · {{ t('designSystem.version') }}
       </p>
 
       <div v-for="group in NAV_GROUPS" :key="group.labelKey" class="mb-8">
-        <p class="mb-2 font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+        <p class="mb-2 font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
           {{ t(group.labelKey) }}
         </p>
         <a v-for="link in group.links" :key="link.id" :href="`#${link.id}`" class="aurora-design-link">
@@ -82,12 +82,12 @@ useSeoMeta({
         </h2>
         <div class="grid gap-6 md:grid-cols-2">
           <article class="aurora-card">
-            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-aurora-teal">01</p>
+            <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-aurora-teal">01</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">{{ t('designSystem.colors') }}</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">{{ t('designSystem.colorsBody') }}</p>
           </article>
           <article class="aurora-card">
-            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-aurora-blue">02</p>
+            <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-aurora-blue">02</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">{{ t('designSystem.spacing') }}</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">{{ t('designSystem.spacingBody') }}</p>
           </article>
@@ -103,7 +103,7 @@ useSeoMeta({
             <div class="h-20" :style="{ background: `var(${color.varName})` }" />
             <div class="border-t border-hairline p-3">
               <p class="text-sm font-medium text-fog">{{ color.name }}</p>
-              <p class="mt-1 font-aurora-mono text-[11px] text-haze">{{ color.value }}</p>
+              <p class="mt-1 font-aurora-mono text-[12px] text-haze">{{ color.value }}</p>
             </div>
           </div>
         </div>
@@ -116,7 +116,7 @@ useSeoMeta({
         <div class="aurora-preview-box">
           <div class="space-y-3">
             <div v-for="value in SPACING" :key="value" class="flex items-center gap-4">
-              <span class="w-16 font-aurora-mono text-[11px] text-haze">{{ value }}px</span>
+              <span class="w-16 font-aurora-mono text-[12px] text-haze">{{ value }}px</span>
               <span class="h-2 rounded-full bg-aurora-teal/40" :style="{ width: `${value * 3}px` }" />
             </div>
           </div>
@@ -174,7 +174,7 @@ useSeoMeta({
         </h2>
         <div class="grid gap-4 md:grid-cols-2">
           <article class="aurora-card">
-            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">01</p>
+            <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">01</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">Project card</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">
               Surface, hairline and one accent. Hover only adds a border tint.
@@ -185,7 +185,7 @@ useSeoMeta({
             </div>
           </article>
           <article class="aurora-card border-aurora-teal/25">
-            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-aurora-teal">02</p>
+            <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-aurora-teal">02</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">Emphasised card</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">
               Aurora border is reserved for the current item or direct emphasis.
@@ -209,7 +209,7 @@ useSeoMeta({
               <UiButton size="sm">Confirm</UiButton>
             </div>
           </div>
-          <p class="mt-4 text-center font-aurora-mono text-[10px] uppercase tracking-widest text-haze">
+          <p class="mt-4 text-center font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
             {{ t('designSystem.preview') }}
           </p>
         </div>

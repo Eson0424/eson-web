@@ -70,7 +70,7 @@ useHead(() => ({
 
   <div class="aurora-wrap relative z-10 pb-10">
     <header class="py-16 md:py-28">
-      <span class="mb-6 inline-block rounded-full border border-hairline bg-white/5 px-3 py-1 font-aurora-mono text-[10px] font-bold uppercase tracking-[0.2em] text-aurora-teal">
+      <span class="mb-6 inline-block rounded-full border border-hairline bg-white/5 px-3 py-1 font-aurora-mono text-[12px] font-bold uppercase tracking-[0.2em] text-aurora-teal">
         {{ t('lab.sandbox') }}
       </span>
       <h1 class="max-w-4xl text-4xl font-extrabold leading-[0.95] tracking-tighter text-fog md:text-6xl lg:text-7xl">

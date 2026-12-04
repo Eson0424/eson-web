@@ -55,14 +55,14 @@ function hidePreview() {
     <span class="flex min-w-0 items-center gap-3 text-base font-semibold text-fog md:text-lg">
       <span class="truncate">{{ item.title }}</span>
       <span aria-hidden="true" class="aurora-work-row__arrow">→</span>
-      <span class="font-aurora-mono text-[10px] text-haze md:hidden">{{ item.year ?? '' }}</span>
+      <span class="font-aurora-mono text-[12px] text-haze md:hidden">{{ item.year ?? '' }}</span>
     </span>
 
     <span class="hidden flex-wrap gap-2 md:flex">
       <span
         v-for="technology in item.technologies.slice(0, 2)"
         :key="technology"
-        class="rounded-[4px] border border-hairline bg-white/[0.02] px-2 py-0.5 font-aurora-mono text-[10px] text-haze"
+        class="rounded-[4px] border border-hairline bg-white/[0.02] px-2 py-0.5 font-aurora-mono text-[12px] text-haze"
       >
         {{ technology }}
       </span>
@@ -70,7 +70,7 @@ function hidePreview() {
 
     <span class="flex items-center justify-end gap-2">
       <span aria-hidden="true" :class="['h-2 w-2 rounded-full', TONE_DOT[tone]]" />
-      <span :class="['text-[10px] md:text-xs', TONE_TEXT[tone]]">
+      <span :class="['text-[12px] md:text-xs', TONE_TEXT[tone]]">
         {{ item.projectStatus ?? t('common.present') }}
       </span>
     </span>
@@ -86,9 +86,9 @@ function hidePreview() {
           <span class="h-2 w-2 rounded-full bg-terminal-red" />
           <span class="h-2 w-2 rounded-full bg-terminal-amber" />
         </div>
-        <span class="font-aurora-mono text-[9px] text-haze">{{ item.slug }}.log</span>
+        <span class="font-aurora-mono text-[12px] text-haze">{{ item.slug }}.log</span>
       </div>
-      <div class="space-y-1 p-4 font-aurora-mono text-[10px]">
+      <div class="space-y-1 p-4 font-aurora-mono text-[12px]">
         <div :class="TONE_TEXT[tone]">&gt; status: {{ item.projectStatus ?? '—' }}</div>
         <div class="text-mist">&gt; year: {{ item.year ?? '—' }}</div>
         <div class="text-white/40">&gt; stack: {{ item.technologies.slice(0, 3).join(' / ') || '—' }}</div>

@@ -54,7 +54,7 @@ useHead(() => ({
 
         <ul class="mt-8 space-y-4">
           <li v-for="channel in content.methods.channels" :key="channel.id" class="border-t border-hairline pt-4">
-            <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-haze">{{ channel.label }}</p>
+            <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">{{ channel.label }}</p>
             <a
               v-if="channel.href"
               :href="channel.href"
@@ -67,7 +67,7 @@ useHead(() => ({
         </ul>
 
         <div class="aurora-card mt-10">
-          <p class="font-aurora-mono text-[10px] uppercase tracking-widest text-aurora-teal">
+          <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-aurora-teal">
             {{ t('contact.methodsLabel') }}
           </p>
           <p class="mt-3 text-sm leading-relaxed text-mist">{{ content.integrationNote }}</p>
