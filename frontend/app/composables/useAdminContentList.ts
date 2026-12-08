@@ -15,7 +15,7 @@ export function useAdminContentList<TDetail, TListItem>(options: {
    * 不提供删除能力时，`removeItem` 会明确报错而不是静默失败。
    */
   resource: Pick<AdminContentResource<TDetail, TListItem>, 'list'> &
-    Partial<Pick<AdminContentResource<TDetail, TListItem>, 'remove'>>
+    Partial<Pick<AdminContentResource<TDetail, TListItem>, 'remove' | 'update'>>
   /** Experience 没有 status / featured 过滤：传 false 时不发送这两个查询参数 */
   filters?: { status?: boolean; featured?: boolean }
   /** 默认排序（Experience 用 sortOrder asc 对齐 Public 顺序） */
@@ -81,6 +81,58 @@ export function useAdminContentList<TDetail, TListItem>(options: {
     await refresh()
   }
 
+  async function updateItem(id: string, payload: Record<string, unknown>) {
+    const token = auth.accessToken
+
+    if (!token) {
+      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    }
+
+    if (!service.update) {
+      throw createError({ statusCode: 405, statusMessage: 'This resource does not support updates' })
+    }
+
+    const updated = await service.update(token, id, payload)
+    await refresh()
+    return updated
+  }
+
+  async function removeItems(ids: string[]) {
+    const token = auth.accessToken
+
+    if (!token) {
+      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    }
+
+    if (!service.remove) {
+      throw createError({ statusCode: 405, statusMessage: 'This resource does not support deletion' })
+    }
+
+    for (const id of ids) {
+      await service.remove(token, id)
+    }
+
+    await refresh()
+  }
+
+  async function updateItems(ids: string[], payload: Record<string, unknown>) {
+    const token = auth.accessToken
+
+    if (!token) {
+      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    }
+
+    if (!service.update) {
+      throw createError({ statusCode: 405, statusMessage: 'This resource does not support updates' })
+    }
+
+    for (const id of ids) {
+      await service.update(token, id, payload)
+    }
+
+    await refresh()
+  }
+
   function resetFilters() {
     query.status = ''
     query.featured = ''
@@ -104,5 +156,18 @@ export function useAdminContentList<TDetail, TListItem>(options: {
     }
   }
 
-  return { query, items, meta, status, error, refresh, removeItem, resetFilters, replaceItem }
+  return {
+    query,
+    items,
+    meta,
+    status,
+    error,
+    refresh,
+    removeItem,
+    removeItems,
+    updateItem,
+    updateItems,
+    resetFilters,
+    replaceItem,
+  }
 }

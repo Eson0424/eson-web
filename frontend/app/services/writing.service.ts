@@ -1,5 +1,6 @@
 import type { WritingDetail, WritingSummary } from '~/types/writing'
 import { toWritingBlocks } from '~/utils/content'
+import { calculateReadingTimeMinutes } from '~/utils/reading-time'
 import { useApiClient } from './api'
 import { toMediaRef } from './work.service'
 
@@ -45,6 +46,8 @@ export function useWritingService() {
 }
 
 function toWritingSummary(article: ApiWriting): WritingSummary {
+  const content = toWritingBlocks(article.content)
+
   return {
     id: article.id,
     slug: article.slug,
@@ -54,7 +57,7 @@ function toWritingSummary(article: ApiWriting): WritingSummary {
     categories: article.categories ?? [],
     tags: article.tags ?? [],
     publishedAt: article.publishedAt ? article.publishedAt.slice(0, 10) : undefined,
-    readingTimeMinutes: article.readingTime ?? 1,
+    readingTimeMinutes: article.content ? calculateReadingTimeMinutes(content) : (article.readingTime ?? 1),
     featured: article.featured,
     cover: toMediaRef(article.cover),
   }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PRIMARY_NAV_ITEMS } from '~/utils/site-navigation'
+
 const {
   title,
   text,
@@ -27,13 +29,6 @@ const icpBeian = computed(() => (runtimeConfig.public.icpBeian ?? '').trim())
 const securityBeian = computed(() => (runtimeConfig.public.securityBeian ?? '').trim())
 const securityBeianLink = computed(() => resolveSecurityBeianLink(securityBeian.value))
 
-const FOOTER_LINKS = [
-  { key: 'work', to: '/work' },
-  { key: 'about', to: '/about' },
-  { key: 'lab', to: '/lab' },
-  { key: 'writing', to: '/writing' },
-  { key: 'contact', to: '/contact' },
-] as const
 </script>
 
 <template>
@@ -56,7 +51,7 @@ const FOOTER_LINKS = [
         </NuxtLink>
 
         <nav :aria-label="t('footer.navLabel')" class="aurora-footer__links">
-          <NuxtLink v-for="link in FOOTER_LINKS" :key="link.to" :to="link.to">
+          <NuxtLink v-for="link in PRIMARY_NAV_ITEMS" :key="link.to" :to="link.to">
             {{ t(`nav.${link.key}`) }}
           </NuxtLink>
         </nav>

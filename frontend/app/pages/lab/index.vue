@@ -66,33 +66,43 @@ useHead(() => ({
 </script>
 
 <template>
-  <div aria-hidden="true" class="aurora-lab-grid pointer-events-none fixed inset-0 z-0" />
+  <div>
+    <div aria-hidden="true" class="aurora-lab-grid pointer-events-none fixed inset-0 z-0" />
 
-  <div class="aurora-wrap relative z-10 pb-10">
-    <header class="py-16 md:py-28">
-      <span class="mb-6 inline-block rounded-full border border-hairline bg-white/5 px-3 py-1 font-aurora-mono text-[12px] font-bold uppercase tracking-[0.2em] text-aurora-teal">
-        {{ t('lab.sandbox') }}
-      </span>
-      <h1 class="max-w-4xl text-4xl font-extrabold leading-[0.95] tracking-tighter text-fog md:text-6xl lg:text-7xl">
-        {{ heroLines.first }}<br>
-        {{ heroLines.second }}<span class="text-aurora-blue">{{ heroLines.accent }}</span>{{ heroLines.suffix }}
-      </h1>
-      <p class="mt-8 max-w-2xl text-lg leading-relaxed text-mist md:text-xl">
-        {{ t('lab.pageLede') }}
-      </p>
-    </header>
+    <div class="aurora-lab-shell relative z-10">
+      <UiReveal as="header" class="aurora-lab-hero">
+        <span class="aurora-lab-kicker font-aurora-mono">
+          {{ t('lab.sandbox') }}
+        </span>
+        <h1 class="aurora-lab-title">
+          {{ heroLines.first }}<br>
+          {{ heroLines.second }}<span class="text-aurora-blue">{{ heroLines.accent }}</span>{{ heroLines.suffix }}
+        </h1>
+        <p class="aurora-lab-lede">
+          {{ t('lab.pageLede') }}
+        </p>
+      </UiReveal>
 
-    <section class="grid grid-cols-1 gap-x-12 gap-y-20 md:grid-cols-2">
-      <LabCard v-for="(item, index) in items" :key="item.id" :index="index" :item="item" />
+      <section v-if="items.length" class="aurora-lab-card-grid">
+        <UiReveal
+          v-for="(item, index) in items"
+          :key="item.id"
+          as="div"
+          :delay="100 + index * 100"
+        >
+          <LabCard :index="index" :item="item" />
+        </UiReveal>
+      </section>
 
-      <article class="flex flex-col justify-center rounded-[24px] border-2 border-dashed border-hairline p-8 text-center md:p-10">
-        <h2 class="text-2xl font-bold text-fog">{{ t('lab.ctaTitle') }}</h2>
-        <p class="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-mist">{{ t('lab.ctaBody') }}</p>
-        <UiButton class="mx-auto mt-8" shape="pill" to="/contact">
+      <p v-else class="aurora-lab-empty">{{ t('lab.empty') }}</p>
+
+      <UiReveal as="section" class="aurora-lab-cta" :delay="200">
+        <h2>{{ t('lab.ctaTitle') }}</h2>
+        <p>{{ t('lab.ctaBody') }}</p>
+        <UiButton class="aurora-lab-cta__button" shape="pill" size="lg" to="/contact">
           {{ t('lab.ctaAction') }}
-          <span aria-hidden="true">↗</span>
         </UiButton>
-      </article>
-    </section>
+      </UiReveal>
+    </div>
   </div>
 </template>

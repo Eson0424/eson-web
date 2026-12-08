@@ -115,7 +115,7 @@
   .aurora-nav {
     align-items: center;
     display: none;
-    gap: 2.5rem;
+    gap: clamp(0.875rem, 2vw, 2rem);
   }
 
   @media (min-width: 48rem) {
@@ -726,41 +726,199 @@
   }
 
   /* Lab */
+  .aurora-lab-shell {
+    margin-inline: auto;
+    max-width: 72rem;
+    padding: 4rem 1.5rem 8rem;
+    width: 100%;
+  }
+
   .aurora-lab-grid {
     background-image: radial-gradient(circle at 2px 2px, rgba(148, 163, 184, 0.05) 1px, transparent 0);
     background-size: 40px 40px;
   }
 
+  .aurora-lab-hero {
+    margin-bottom: 6rem;
+  }
+
+  .aurora-lab-kicker {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--color-hairline);
+    border-radius: 9999px;
+    color: var(--color-aurora-teal);
+    display: inline-block;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    line-height: 1.5;
+    margin-bottom: 1.5rem;
+    padding: 0.25rem 0.75rem;
+    text-transform: uppercase;
+  }
+
+  .aurora-lab-title {
+    color: var(--color-fog);
+    font-size: clamp(2.25rem, 10.8vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    margin-bottom: 2rem;
+  }
+
+  .aurora-lab-lede {
+    color: var(--color-mist);
+    font-size: 1.25rem;
+    line-height: 1.625;
+    max-width: 42rem;
+  }
+
+  .aurora-lab-card-grid {
+    display: grid;
+    gap: 6rem 3rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .aurora-lab-card {
+    color: var(--color-fog);
+    display: block;
+    min-width: 0;
+    position: relative;
+  }
+
+  .aurora-lab-card:focus-visible {
+    border-radius: 0.5rem;
+    box-shadow:
+      0 0 0 2px var(--color-void),
+      0 0 0 4px var(--color-aurora-teal);
+    outline: 2px solid var(--color-aurora-teal);
+    outline-offset: 3px;
+  }
+
+  .aurora-lab-card__head {
+    margin-bottom: 2rem;
     position: relative;
   }
 
   .aurora-experimental-num {
-    color: rgba(148, 163, 184, 0.12);
-    font-size: clamp(4rem, 8vw, 6rem);
+    color: transparent;
+    font-size: 7.5rem;
     font-weight: 700;
-    line-height: 1;
+    letter-spacing: -0.05em;
+    line-height: 0.8;
+    transition: color 400ms ease, -webkit-text-stroke-color 400ms ease;
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--color-fog) 10%, transparent);
+  }
+
+  .aurora-lab-card:hover .aurora-experimental-num,
+  .aurora-lab-card:focus-visible .aurora-experimental-num {
+    color: color-mix(in srgb, var(--color-aurora-teal) 5%, transparent);
+    -webkit-text-stroke-color: var(--color-aurora-teal);
   }
 
   .aurora-sticker {
-    border-radius: 0.25rem;
     box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.3);
     font-family: var(--font-aurora-mono);
     font-size: 0.75rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    line-height: 1rem;
     padding: 0.25rem 0.75rem;
     position: absolute;
     right: 0;
     text-transform: uppercase;
     top: -1rem;
     transform: rotate(var(--sticker-rotate, 2deg));
-    transition: transform 200ms cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 200ms ease;
+    transition:
+      transform 200ms cubic-bezier(0.175, 0.885, 0.32, 1.275),
+      box-shadow 200ms ease;
   }
 
   .aurora-sticker:hover {
     box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
     transform: rotate(0deg) scale(1.05);
+  }
+
+  .aurora-lab-card__title {
+    color: var(--color-fog);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 2rem;
+    margin-bottom: 1rem;
+  }
+
+  .aurora-lab-card__summary {
+    color: var(--color-mist);
+    line-height: 1.625;
+    margin-bottom: 1.5rem;
+  }
+
+  .aurora-lab-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .aurora-lab-card__tag {
+    color: var(--color-haze);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+  }
+
+  .aurora-lab-empty {
+    color: var(--color-mist);
+  }
+
+  .aurora-lab-cta {
+    border: 2px dashed var(--color-hairline);
+    border-radius: 1.5rem;
+    margin-top: 10rem;
+    padding: 3rem;
+    text-align: center;
+  }
+
+  .aurora-lab-cta h2 {
+    color: var(--color-fog);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 1.5rem;
+  }
+
+  .aurora-lab-cta p {
+    color: var(--color-mist);
+    margin-inline: auto;
+    max-width: 32rem;
+  }
+
+  .aurora-lab-cta__button {
+    margin-top: 2.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .aurora-lab-title {
+      font-size: 4.5rem;
+      line-height: 1;
+    }
+
+    .aurora-lab-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 47.999rem) {
+    .aurora-lab-shell {
+      padding-top: 3rem;
+      padding-bottom: 6rem;
+    }
+
+    .aurora-lab-hero {
+      margin-bottom: 4rem;
+    }
+
+    .aurora-lab-cta {
+      margin-top: 6rem;
+      padding: 2rem 1.5rem;
+    }
   }
 
   /* Forms */
@@ -799,6 +957,12 @@
     border-color: var(--color-terminal-red);
   }
 
+  .aurora-input:disabled,
+  .aurora-textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   .aurora-textarea {
     min-height: 11rem;
     resize: vertical;
@@ -819,12 +983,14 @@
     color: var(--color-fog);
     font-size: clamp(1.5rem, 3vw, 2rem);
     margin-top: 3rem;
+    scroll-margin-top: 6rem;
   }
 
   .aurora-prose h3 {
     color: var(--color-fog);
     font-size: 1.25rem;
     margin-top: 2.25rem;
+    scroll-margin-top: 6rem;
   }
 
   .aurora-prose ul,

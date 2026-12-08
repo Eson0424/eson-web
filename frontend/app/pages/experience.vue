@@ -58,17 +58,35 @@ useHead(() => ({
       </p>
     </header>
 
-    <StoryTimeline :items="career" />
+    <section aria-labelledby="career-timeline-title">
+      <div class="mb-8 flex items-end justify-between gap-4 border-b border-hairline pb-4">
+        <div>
+          <p class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+            {{ t('experience.eyebrow') }}
+          </p>
+          <h2 id="career-timeline-title" class="mt-2 text-2xl font-bold text-fog">
+            {{ t('experience.listTitle') }}
+          </h2>
+        </div>
+        <span class="font-aurora-mono text-xs text-haze">
+          {{ t('experience.countLabel', { count: career.length }) }}
+        </span>
+      </div>
+      <StoryTimeline :items="career" />
+    </section>
 
     <section v-if="education.length" class="mt-20 border-t border-hairline pt-10">
       <p class="mb-6 font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
         {{ t('experience.education') }}
       </p>
-      <article v-for="item in education" :key="item.id" class="aurora-card">
-        <p class="font-aurora-mono text-xs text-haze">{{ item.period }}</p>
-        <h2 class="mt-3 text-lg font-semibold text-fog">{{ item.title }}</h2>
-        <p class="mt-1 text-sm text-mist">{{ item.organization }}</p>
-      </article>
+      <div class="grid gap-4 md:grid-cols-2">
+        <article v-for="item in education" :key="item.id" class="aurora-card">
+          <p class="font-aurora-mono text-xs text-haze">{{ item.period }}</p>
+          <h2 class="mt-3 text-lg font-semibold text-fog">{{ item.title }}</h2>
+          <p class="mt-1 text-sm text-mist">{{ item.organization }}</p>
+          <p class="mt-3 text-sm leading-relaxed text-mist">{{ item.summary }}</p>
+        </article>
+      </div>
     </section>
   </div>
 </template>

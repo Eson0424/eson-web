@@ -1,19 +1,9 @@
-export default defineNuxtRouteMiddleware((to) => {
-  const kind = to.path.startsWith('/admin/work')
-    ? 'project'
-    : to.path.startsWith('/admin/lab')
-      ? 'lab'
-      : to.path.startsWith('/admin/writing')
-        ? 'writing'
-        : to.path.startsWith('/admin/experience')
-          ? 'experience'
-          : undefined
-
-  return navigateTo(
-    {
-      path: '/admin/content-source',
-      query: kind ? { kind } : undefined,
-    },
-    { replace: true },
-  )
+/**
+ * The legacy PostgreSQL content pages remain available for migration and
+ * compatibility management. Their UI explicitly states that the public site
+ * reads the Knowledge Base snapshot instead, so these routes must not be
+ * redirected away from the requested management workflows.
+ */
+export default defineNuxtRouteMiddleware(() => {
+  return
 })

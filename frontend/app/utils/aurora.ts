@@ -90,9 +90,10 @@ export function sortExperiences(items: ExperienceSummary[]): ExperienceSummary[]
 export function statusTone(status: string | undefined): 'teal' | 'blue' | 'violet' | 'neutral' {
   const value = (status ?? '').toLowerCase()
 
-  if (/(已上线|上线|live|released|shipped)/.test(value)) return 'teal'
-  if (/(开发|develop|building|prototype|原型)/.test(value)) return 'blue'
-  if (/(运营|operat|research|研究|实验)/.test(value)) return 'violet'
+  if (/(已上线|上线|完成|completed|live|released|shipped)/.test(value)) return 'teal'
+  if (/(开发|测试|develop|building|testing|prototype|原型)/.test(value)) return 'blue'
+  if (/(运营|operat|researching|research|研究|实验)/.test(value)) return 'violet'
+  if (/(归档|archived)/.test(value)) return 'neutral'
 
   return 'neutral'
 }

@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { sortExperiences, splitHeadlineLines } from '~/utils/aurora'
+import { splitHeadlineLines } from '~/utils/aurora'
 import { createPersonSchema } from '~/utils/structured-data'
 
 const { t, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
 const { content } = useAboutContent()
-const { items: experiences } = useExperienceList()
 
 const heroLines = computed(() => splitHeadlineLines(content.value.hero.headline))
-const career = computed(() =>
-  sortExperiences(experiences.value.filter((item) => item.employmentType !== 'OTHER')),
+const principles = computed(() =>
+  content.value.philosophy.principles.filter((principle) => principle.id !== 'principle-now'),
+)
+const currentDirection = computed(() =>
+  content.value.philosophy.principles.find((principle) => principle.id === 'principle-now'),
 )
 
 const canonicalUrl = computed(() => new URL('/about', runtimeConfig.public.siteUrl).toString())
@@ -59,13 +61,25 @@ useHead(() => ({
       </p>
     </header>
 
-    <section class="grid gap-10 lg:grid-cols-[220px_1fr] lg:gap-12">
-      <div>
-        <h2 class="font-aurora-mono text-sm font-bold uppercase tracking-widest text-haze lg:sticky lg:top-32">
+    <section>
+      <div class="mb-8 grid gap-4 border-b border-hairline pb-6 md:grid-cols-[220px_1fr] md:gap-12">
+        <p class="font-aurora-mono text-sm font-bold uppercase tracking-widest text-haze">
           {{ t('about.journeyLabel') }}
-        </h2>
+        </p>
+        <div>
+          <h2 class="text-2xl font-semibold text-fog">{{ content.profile.title }}</h2>
+          <p v-if="content.profile.lede" class="mt-3 max-w-2xl leading-relaxed text-mist">
+            {{ content.profile.lede }}
+          </p>
+        </div>
       </div>
-      <StoryTimeline :items="career" />
+      <div class="grid gap-6 md:grid-cols-2">
+        <article v-for="(area, index) in content.profile.areas" :key="area.id" class="aurora-card">
+          <p class="font-aurora-mono text-xs text-haze">{{ String(index + 1).padStart(2, '0') }}</p>
+          <h3 class="mt-3 text-lg font-semibold text-fog">{{ area.label }}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-mist">{{ area.description }}</p>
+        </article>
+      </div>
     </section>
 
     <section class="mt-24 md:mt-32">
@@ -79,12 +93,24 @@ useHead(() => ({
         </p>
 
         <div class="mt-10 grid gap-8 md:grid-cols-2">
-          <div v-for="(principle, index) in content.philosophy.principles" :key="principle.id">
+          <div v-for="(principle, index) in principles" :key="principle.id">
             <p class="mb-2 font-aurora-mono text-xs uppercase tracking-wider text-haze">
               {{ String(index + 1).padStart(2, '0') }}. {{ principle.title }}
             </p>
             <p class="leading-relaxed text-mist">{{ principle.body }}</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="currentDirection" class="mt-16 md:mt-24">
+      <div class="grid gap-8 rounded-[24px] border border-aurora-teal/25 bg-aurora-teal/[0.04] p-8 md:grid-cols-[220px_1fr] md:gap-12 md:p-12">
+        <p class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+          {{ t('about.currentDirectionEyebrow') }}
+        </p>
+        <div>
+          <h2 class="text-2xl font-bold text-fog">{{ currentDirection.title }}</h2>
+          <p class="mt-4 text-lg leading-relaxed text-mist">{{ currentDirection.body }}</p>
         </div>
       </div>
     </section>
@@ -113,6 +139,19 @@ useHead(() => ({
             </span>
           </div>
         </article>
+      </div>
+    </section>
+
+    <section class="mt-16 border-t border-hairline pt-10">
+      <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-xl font-semibold text-fog">{{ content.cta.title }}</h2>
+          <p v-if="content.cta.lede" class="mt-2 text-sm leading-relaxed text-mist">{{ content.cta.lede }}</p>
+        </div>
+        <UiButton :to="content.cta.actions[0]?.to ?? '/contact'" variant="secondary">
+          {{ content.cta.actions[0]?.label ?? t('about.ctaAction') }}
+          <span aria-hidden="true">↗</span>
+        </UiButton>
       </div>
     </section>
   </div>

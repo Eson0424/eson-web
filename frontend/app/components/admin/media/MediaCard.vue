@@ -2,74 +2,63 @@
 import type { AdminMediaItem } from '~/services/admin-media.service'
 import { formatDimensions, formatFileSize, formatMediaDate, mediaDisplayName } from '~/utils/media'
 
-const { item, disabled = false } = defineProps<{
+const { item, selected = false } = defineProps<{
   item: AdminMediaItem
-  disabled?: boolean
+  selected?: boolean
 }>()
 
 const emit = defineEmits<{
-  edit: [item: AdminMediaItem]
-  remove: [item: AdminMediaItem]
+  select: [item: AdminMediaItem]
 }>()
 
 const { t } = useI18n()
 
 const previewFailed = ref(false)
 const name = computed(() => mediaDisplayName(item))
+const extension = computed(() => {
+  const parts = name.value.split('.')
+  return parts.length > 1 ? parts.at(-1)?.toUpperCase() ?? 'FILE' : 'FILE'
+})
 </script>
 
 <template>
-  <article class="flex flex-col gap-4 rounded-md border border-line bg-surface/40 p-4">
-    <div
-      class="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-sm border border-line bg-background-secondary"
-    >
-      <img
-        v-if="!previewFailed"
-        :alt="item.alt || name"
-        :src="item.url"
-        class="h-full w-full object-cover"
-        decoding="async"
-        loading="lazy"
-        @error="previewFailed = true"
+  <button
+    :aria-label="t('admin.media.selectAria', { name })"
+    :aria-selected="selected ? 'true' : 'false'"
+    class="admin-media-tile w-full text-left"
+    type="button"
+    @click="emit('select', item)"
+  >
+    <div class="relative">
+      <div class="admin-media-thumb">
+        <img
+          v-if="!previewFailed"
+          :alt="item.alt || name"
+          :src="item.url"
+          decoding="async"
+          loading="lazy"
+          @error="previewFailed = true"
+        >
+        <AdminIcon v-else class="text-[#4f7e99]" name="image" :size="30" />
+      </div>
+      <span
+        class="absolute left-2 top-2 grid size-4 place-items-center rounded-sm border"
+        :class="selected ? 'border-[#4be4c4] bg-[#153c36] text-[#4be4c4]' : 'border-[#343b45] bg-[#080a0e] text-transparent'"
       >
-      <p v-else class="type-meta px-4 text-center text-ink-muted">
-        {{ t('admin.media.previewUnavailable') }}
-      </p>
+        <AdminIcon name="check" :size="10" />
+      </span>
     </div>
-
-    <div class="flex flex-col gap-1">
-      <p class="type-small break-all text-ink">{{ name }}</p>
-      <p class="type-meta text-ink-muted">
-        {{ formatDimensions(item.width, item.height) }} · {{ formatFileSize(item.size) }} ·
-        {{ item.mimeType }}
-      </p>
-      <p class="type-meta text-ink-muted">
-        {{ t('admin.media.labels.createdAt') }}: {{ formatMediaDate(item.createdAt) }}
-      </p>
-      <p class="type-small break-words text-ink-secondary">
-        {{ item.alt || t('admin.media.noAlt') }}
-      </p>
+    <div class="flex items-center gap-2 border-t border-[#171b21] px-2.5 py-2.5">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[10px] text-[#bfc4ca]">{{ name }}</p>
+        <p class="mt-1 truncate font-mono text-[8px] text-[#555d67]">
+          {{ formatFileSize(item.size) }} · {{ formatMediaDate(item.createdAt) }}
+        </p>
+      </div>
+      <span class="rounded bg-[#122b29] px-1.5 py-1 font-mono text-[8px] text-[#4be4c4]">
+        {{ extension }}
+      </span>
     </div>
-
-    <div class="flex flex-wrap items-center gap-3">
-      <AppButton
-        size="sm"
-        variant="secondary"
-        :aria-label="t('admin.media.editAria', { name })"
-        :disabled="disabled"
-        @click="emit('edit', item)"
-      >
-        {{ t('admin.media.editAction') }}
-      </AppButton>
-      <AppButton
-        size="sm"
-        variant="ghost"
-        :aria-label="t('admin.media.deleteAria', { name })"
-        :disabled="disabled"
-        @click="emit('remove', item)"
-      >
-        {{ t('admin.media.deleteAction') }}
-      </AppButton>
-    </div>
-  </article>
+    <span class="sr-only">{{ formatDimensions(item.width, item.height) }}</span>
+  </button>
 </template>

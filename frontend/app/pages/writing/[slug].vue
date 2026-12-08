@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import type { WritingContentBlock } from '~/types/writing'
+import type { WritingContentBlock, WritingDetail } from '~/types/writing'
 import { toCoverImage } from '~/utils/cover'
 import { formatDisplayDate } from '~/utils/date-display'
 import { createBreadcrumbSchema } from '~/utils/structured-data'
+
+definePageMeta({
+  key: (route) => route.fullPath,
+})
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -22,9 +26,9 @@ if (notFound.value) {
   })
 }
 
-const detail = article.value
+const detail = computed(() => article.value as WritingDetail)
 
-if (!detail) {
+if (!article.value) {
   throw createError({
     statusCode: 500,
     statusMessage: t('states.errorWriting'),
@@ -34,15 +38,18 @@ if (!detail) {
 }
 
 const canonicalUrl = computed(() =>
-  new URL(`/writing/${detail.slug}`, runtimeConfig.public.siteUrl).toString(),
+  new URL(`/writing/${detail.value?.slug ?? ''}`, runtimeConfig.public.siteUrl).toString(),
 )
-const pageTitle = computed(() => detail.seoTitle ?? `${detail.title} — ESON`)
-const description = computed(() => detail.seoDescription ?? detail.excerpt)
+const pageTitle = computed(() => detail.value?.seoTitle ?? `${detail.value?.title ?? ''} — ESON`)
+const description = computed(() => detail.value?.seoDescription ?? detail.value?.excerpt ?? '')
 const image = computed(() =>
-  toCoverImage(detail.cover, { apiBase: runtimeConfig.public.apiBase, altFallback: detail.title }),
+  toCoverImage(detail.value?.cover, {
+    apiBase: runtimeConfig.public.apiBase,
+    altFallback: detail.value?.title ?? '',
+  }),
 )
 const toc = computed(() =>
-  detail.content
+  (detail.value?.content ?? [])
     .filter((block): block is Extract<WritingContentBlock, { kind: 'heading' }> => block.kind === 'heading')
     .map((block) => ({ id: block.id, text: block.text, level: block.level })),
 )
@@ -66,6 +73,11 @@ onMounted(() => {
   window.addEventListener('resize', updateReadingProgress)
 })
 
+watch(slug, () => {
+  if (!import.meta.client) return
+  requestAnimationFrame(updateReadingProgress)
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateReadingProgress)
   window.removeEventListener('resize', updateReadingProgress)
@@ -74,23 +86,23 @@ onBeforeUnmount(() => {
 const articleSchema = computed(() => ({
   '@context': 'https://schema.org',
   '@type': 'Article',
-  headline: detail.title,
+  headline: detail.value?.title ?? '',
   description: description.value,
   inLanguage: locale.value,
   url: canonicalUrl.value,
   mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl.value },
   author: { '@id': new URL('/#person', runtimeConfig.public.siteUrl).toString() },
   publisher: { '@id': new URL('/#person', runtimeConfig.public.siteUrl).toString() },
-  ...(detail.publishedAt ? { datePublished: detail.publishedAt } : {}),
+  ...(detail.value?.publishedAt ? { datePublished: detail.value.publishedAt } : {}),
   ...(image.value ? { image: [image.value.src] } : {}),
-  ...(detail.categories[0] ? { articleSection: detail.categories[0] } : {}),
-  ...(detail.tags.length ? { keywords: detail.tags } : {}),
+  ...(detail.value?.categories[0] ? { articleSection: detail.value.categories[0] } : {}),
+  ...(detail.value?.tags.length ? { keywords: detail.value.tags } : {}),
 }))
 const breadcrumbSchema = computed(() =>
   createBreadcrumbSchema(runtimeConfig.public.siteUrl, [
     { name: t('nav.home'), path: '/' },
     { name: t('writing.pageTitle'), path: '/writing' },
-    { name: detail.title, path: `/writing/${detail.slug}` },
+    { name: detail.value?.title ?? '', path: `/writing/${detail.value?.slug ?? ''}` },
   ]),
 )
 
@@ -109,9 +121,13 @@ useSeoMeta({
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
   meta: [
-    ...(detail.publishedAt ? [{ property: 'article:published_time', content: detail.publishedAt }] : []),
-    ...(detail.categories[0] ? [{ property: 'article:section', content: detail.categories[0] }] : []),
-    ...detail.tags.map((tag) => ({ property: 'article:tag', content: tag })),
+    ...(detail.value?.publishedAt
+      ? [{ property: 'article:published_time', content: detail.value.publishedAt }]
+      : []),
+    ...(detail.value?.categories[0]
+      ? [{ property: 'article:section', content: detail.value.categories[0] }]
+      : []),
+    ...(detail.value?.tags ?? []).map((tag) => ({ property: 'article:tag', content: tag })),
     ...(image.value
       ? [
           { key: 'og:image', property: 'og:image', content: image.value.src },
@@ -127,11 +143,12 @@ useHead(() => ({
 </script>
 
 <template>
-  <div aria-hidden="true" class="aurora-reading-progress">
-    <span :style="{ width: `${readingProgress}%` }" />
-  </div>
+  <div>
+    <div aria-hidden="true" class="aurora-reading-progress">
+      <span :style="{ width: `${readingProgress}%` }" />
+    </div>
 
-  <article class="aurora-wrap-narrow relative z-10 pb-10">
+    <article class="aurora-wrap-narrow relative z-10 pb-10">
     <header class="py-14 md:py-24">
       <NuxtLink
         class="inline-flex min-h-6 items-center gap-2 font-aurora-mono text-xs uppercase tracking-widest text-haze transition-colors hover:text-fog"
@@ -237,5 +254,6 @@ useHead(() => ({
         </ul>
       </section>
     </footer>
-  </article>
+    </article>
+  </div>
 </template>

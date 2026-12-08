@@ -1,13 +1,14 @@
 import type { WritingDetail, WritingSummary } from '../types/writing'
 import { hasDevelopmentPlaceholder } from '../utils/content-quality'
+import { calculateReadingTimeMinutes } from '../utils/reading-time'
 import type { ContentStatus } from './useWorkContent'
 
 export function useWritingList() {
   const generated = useGeneratedContent()
   const items = computed<WritingSummary[]>(() =>
-    generated.value.writing.filter(
-      (item) => !hasDevelopmentPlaceholder(item.title, item.subtitle, item.excerpt),
-    ),
+    generated.value.writing
+      .filter((item) => !hasDevelopmentPlaceholder(item.title, item.subtitle, item.excerpt))
+      .map(withReadingTime),
   )
   const featured = computed(() => items.value.filter((item) => item.featured))
   const remaining = computed(() => items.value.filter((item) => !item.featured))
@@ -20,7 +21,10 @@ export function useWritingList() {
 export function useWritingDetail(slug: MaybeRefOrGetter<string>) {
   const generated = useGeneratedContent()
   const article = computed<WritingDetail | null>(
-    () => generated.value.writing.find((item) => item.slug === toValue(slug)) ?? null,
+    () => {
+      const found = generated.value.writing.find((item) => item.slug === toValue(slug))
+      return found ? withReadingTime(found) : null
+    },
   )
   const notFound = computed(
     () =>
@@ -29,6 +33,13 @@ export function useWritingDetail(slug: MaybeRefOrGetter<string>) {
   )
 
   return Object.assign(Promise.resolve(), { article, notFound })
+}
+
+function withReadingTime<T extends WritingDetail>(article: T): T {
+  return {
+    ...article,
+    readingTimeMinutes: calculateReadingTimeMinutes(article.content),
+  }
 }
 
 export function useWritingNavigation(currentSlug: MaybeRefOrGetter<string>) {

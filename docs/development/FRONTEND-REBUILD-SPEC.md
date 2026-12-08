@@ -226,7 +226,7 @@ frontend/app/
 | 终端统计卡 | `experiences` / `projects` / `labs` | 只展示可核实数量或定性信息；不虚构 6y+ / 15mo / 100% 等指标 |
 | 当前技术栈 | `technology` / 项目 `technologies` | 只列真实使用过的技术 |
 | 经历卡片 | `experiences` | 时间、职位、组织、摘要均取快照 |
-| 精选项目 / 轮播 | `projects`（当前 3 个） | 状态取 `projectStatus`；不伪造 Live 标记 |
+| 精选项目 / 轮播 | `projects`（当前 4 个） | 状态取 `projectStatus`；不伪造 Live 标记 |
 | About 时间线 | `experiences` + `about` | 叙事文案取 `about`；不写设计稿中的虚构故事 |
 | Lab 卡片 | `labs`（当前 1 个） | 数量不足时布局自适应，不补虚构实验 |
 | 设计系统 | 真实 tokens 与组件 | 示例代码必须能对应仓库实现 |

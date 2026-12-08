@@ -52,10 +52,18 @@ function hidePreview() {
 
     <span class="hidden font-aurora-mono text-sm text-mist md:block">{{ item.year ?? '—' }}</span>
 
-    <span class="flex min-w-0 items-center gap-3 text-base font-semibold text-fog md:text-lg">
-      <span class="truncate">{{ item.title }}</span>
-      <span aria-hidden="true" class="aurora-work-row__arrow">→</span>
-      <span class="font-aurora-mono text-[12px] text-haze md:hidden">{{ item.year ?? '' }}</span>
+    <span class="flex min-w-0 flex-col gap-2">
+      <span class="flex items-center gap-3 text-base font-semibold text-fog md:text-lg">
+        <span class="truncate">{{ item.title }}</span>
+        <span aria-hidden="true" class="aurora-work-row__arrow">→</span>
+        <span class="font-aurora-mono text-[12px] text-haze md:hidden">{{ item.year ?? '' }}</span>
+      </span>
+      <span class="line-clamp-2 max-w-2xl text-xs leading-relaxed text-mist md:text-sm">
+        {{ item.summary }}
+      </span>
+      <span class="flex flex-wrap gap-2 font-aurora-mono text-[12px] text-haze">
+        <span v-for="category in item.categories" :key="category">{{ category }}</span>
+      </span>
     </span>
 
     <span class="hidden flex-wrap gap-2 md:flex">

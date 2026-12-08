@@ -1,5 +1,63 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const modalOpen = ref(false)
+const modalPanel = useTemplateRef<HTMLElement>('modalPanel')
+const tooltipOpen = ref(false)
+const toastVisible = ref(false)
+const buttonLoading = ref(false)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+let buttonTimer: ReturnType<typeof setTimeout> | null = null
+const focusTrap = useDialogFocusTrap(() => modalPanel.value)
+
+function openModal() {
+  focusTrap.rememberTrigger()
+  modalOpen.value = true
+  nextTick(() => {
+    modalPanel.value?.querySelector<HTMLElement>('button, a[href]')?.focus()
+  })
+}
+
+function closeModal() {
+  if (!modalOpen.value) return
+  modalOpen.value = false
+  nextTick(focusTrap.restoreTrigger)
+}
+
+function handleModalKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeModal()
+    return
+  }
+
+  focusTrap.handleKeydown(event)
+}
+
+function showToast() {
+  toastVisible.value = true
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toastVisible.value = false
+  }, 3500)
+}
+
+function simulateButtonAction() {
+  if (buttonLoading.value) return
+  buttonLoading.value = true
+  buttonTimer = setTimeout(() => {
+    buttonLoading.value = false
+  }, 900)
+}
+
+watch(modalOpen, (open) => {
+  if (import.meta.client) document.body.style.overflow = open ? 'hidden' : ''
+})
+
+onBeforeUnmount(() => {
+  if (toastTimer) clearTimeout(toastTimer)
+  if (buttonTimer) clearTimeout(buttonTimer)
+  if (import.meta.client) document.body.style.overflow = ''
+})
 
 const COLORS = [
   { name: 'Void', value: '#0B0D12', varName: '--color-void' },
@@ -135,7 +193,9 @@ useSeoMeta({
           {{ t('designSystem.baseStyles') }}
         </h3>
         <div class="aurora-preview-box flex flex-wrap items-center gap-4">
-          <UiButton>{{ t('designSystem.primary') }}</UiButton>
+          <UiButton :loading="buttonLoading" @click="simulateButtonAction">
+            {{ buttonLoading ? t('designSystem.loading') : t('designSystem.primary') }}
+          </UiButton>
           <UiButton variant="secondary">{{ t('designSystem.secondary') }}</UiButton>
           <UiButton variant="ghost">{{ t('designSystem.ghost') }}</UiButton>
           <UiButton disabled>{{ t('designSystem.disabled') }}</UiButton>
@@ -162,9 +222,31 @@ useSeoMeta({
           {{ t('designSystem.inputs') }}
         </h2>
         <div class="aurora-preview-box grid gap-4 md:grid-cols-2">
-          <input class="aurora-input" placeholder="name@example.com" type="email">
-          <input aria-invalid="true" class="aurora-input" placeholder="Invalid state" type="text">
-          <textarea class="aurora-textarea md:col-span-2" placeholder="Message" rows="4" />
+          <label class="grid gap-2 text-sm text-mist">
+            <span>{{ t('designSystem.inputDefault') }}</span>
+            <input class="aurora-input" placeholder="name@example.com" type="email">
+          </label>
+          <label class="grid gap-2 text-sm text-mist">
+            <span>{{ t('designSystem.inputInvalid') }}</span>
+            <input
+              aria-describedby="design-input-error"
+              aria-invalid="true"
+              class="aurora-input"
+              placeholder="Invalid state"
+              type="text"
+            >
+            <span id="design-input-error" class="text-xs text-terminal-red">
+              {{ t('designSystem.inputError') }}
+            </span>
+          </label>
+          <label class="grid gap-2 text-sm text-mist">
+            <span>{{ t('designSystem.inputDisabled') }}</span>
+            <input class="aurora-input" disabled placeholder="Disabled state" type="text">
+          </label>
+          <label class="grid gap-2 text-sm text-mist md:col-span-2">
+            <span>{{ t('designSystem.inputTextarea') }}</span>
+            <textarea class="aurora-textarea" placeholder="Message" rows="4" />
+          </label>
         </div>
       </section>
 
@@ -173,7 +255,7 @@ useSeoMeta({
           {{ t('designSystem.cards') }}
         </h2>
         <div class="grid gap-4 md:grid-cols-2">
-          <article class="aurora-card">
+          <article class="aurora-card aurora-card--hover">
             <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">01</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">Project card</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">
@@ -184,13 +266,13 @@ useSeoMeta({
               <span class="aurora-chip">TypeScript</span>
             </div>
           </article>
-          <article class="aurora-card border-aurora-teal/25">
+          <a href="#cards" class="aurora-card aurora-card--hover block border-aurora-teal/25">
             <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-aurora-teal">02</p>
             <h3 class="mt-3 text-lg font-semibold text-fog">Emphasised card</h3>
             <p class="mt-2 text-sm leading-relaxed text-mist">
               Aurora border is reserved for the current item or direct emphasis.
             </p>
-          </article>
+          </a>
         </div>
       </section>
 
@@ -198,20 +280,9 @@ useSeoMeta({
         <h2 class="mb-6 border-b border-hairline pb-2 text-xl font-semibold text-fog">
           {{ t('designSystem.modal') }}
         </h2>
-        <div class="aurora-preview-box">
-          <div class="mx-auto max-w-md rounded-2xl border border-hairline bg-panel p-6">
-            <h3 class="text-lg font-semibold text-fog">Dialog title</h3>
-            <p class="mt-2 text-sm leading-relaxed text-mist">
-              Dialogs use the panel surface, a hairline border and a visible close action.
-            </p>
-            <div class="mt-6 flex justify-end gap-3">
-              <UiButton size="sm" variant="secondary">Cancel</UiButton>
-              <UiButton size="sm">Confirm</UiButton>
-            </div>
-          </div>
-          <p class="mt-4 text-center font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
-            {{ t('designSystem.preview') }}
-          </p>
+        <div class="aurora-preview-box text-center">
+          <p class="mx-auto max-w-sm text-sm leading-relaxed text-mist">{{ t('designSystem.modalHint') }}</p>
+          <UiButton class="mt-6" @click="openModal">{{ t('designSystem.openModal') }}</UiButton>
         </div>
       </section>
 
@@ -220,10 +291,28 @@ useSeoMeta({
           {{ t('designSystem.tooltip') }}
         </h2>
         <div class="aurora-preview-box flex items-center gap-4">
-          <span class="relative inline-block">
-            <span class="aurora-chip">Hover target</span>
-            <span class="absolute left-0 top-full mt-3 whitespace-nowrap rounded-lg border border-hairline bg-raised px-3 py-2 text-xs text-fog shadow-xl">
-              Tooltip text
+          <span
+            class="relative inline-block"
+            @focusout="tooltipOpen = false"
+            @mouseenter="tooltipOpen = true"
+            @mouseleave="tooltipOpen = false"
+          >
+            <button
+              :aria-describedby="tooltipOpen ? 'design-tooltip' : undefined"
+              class="aurora-chip min-h-11"
+              type="button"
+              @focus="tooltipOpen = true"
+              @mouseenter="tooltipOpen = true"
+            >
+              {{ t('designSystem.tooltipTarget') }}
+            </button>
+            <span
+              v-if="tooltipOpen"
+              id="design-tooltip"
+              role="tooltip"
+              class="absolute left-0 top-full z-10 mt-3 whitespace-nowrap rounded-lg border border-hairline bg-raised px-3 py-2 text-xs text-fog shadow-xl"
+            >
+              {{ t('designSystem.tooltipText') }}
             </span>
           </span>
         </div>
@@ -234,16 +323,72 @@ useSeoMeta({
           {{ t('designSystem.toast') }}
         </h2>
         <div class="aurora-preview-box">
-          <div class="flex items-center gap-3 rounded-xl border border-aurora-teal/25 bg-aurora-teal/10 px-4 py-3">
-            <span aria-hidden="true" class="font-aurora-mono text-aurora-teal">✓</span>
-            <p class="text-sm text-fog">Changes saved.</p>
-          </div>
-          <div class="mt-3 flex items-center gap-3 rounded-xl border border-terminal-red/25 bg-terminal-red/10 px-4 py-3">
-            <span aria-hidden="true" class="font-aurora-mono text-terminal-red">!</span>
-            <p class="text-sm text-fog">Something went wrong.</p>
+          <UiButton variant="secondary" @click="showToast">{{ t('designSystem.showToast') }}</UiButton>
+          <div class="mt-5 min-h-12" aria-live="polite">
+            <div
+              v-if="toastVisible"
+              class="flex items-center gap-3 rounded-xl border border-aurora-teal/25 bg-aurora-teal/10 px-4 py-3"
+              role="status"
+            >
+              <span aria-hidden="true" class="font-aurora-mono text-aurora-teal">✓</span>
+              <p class="text-sm text-fog">{{ t('designSystem.toastMessage') }}</p>
+              <button
+                :aria-label="t('designSystem.dismissToast')"
+                class="ml-auto min-h-9 px-2 text-xs text-mist hover:text-fog"
+                type="button"
+                @click="toastVisible = false"
+              >
+                {{ t('designSystem.close') }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
     </main>
   </div>
+
+  <Teleport to="body">
+    <div
+      v-if="modalOpen"
+      class="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm"
+      @click.self="closeModal"
+      @keydown="handleModalKeydown"
+    >
+      <section
+        id="design-modal"
+        ref="modalPanel"
+        aria-labelledby="design-modal-title"
+        aria-modal="true"
+        class="w-full max-w-md rounded-2xl border border-hairline bg-panel p-6 shadow-2xl"
+        role="dialog"
+        tabindex="-1"
+      >
+        <div class="flex items-start justify-between gap-6">
+          <div>
+            <p class="font-aurora-mono text-xs uppercase tracking-widest text-aurora-teal">
+              {{ t('designSystem.preview') }}
+            </p>
+            <h2 id="design-modal-title" class="mt-3 text-xl font-semibold text-fog">
+              {{ t('designSystem.dialogTitle') }}
+            </h2>
+          </div>
+          <button
+            :aria-label="t('designSystem.close')"
+            class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline text-mist hover:text-fog"
+            type="button"
+            @click="closeModal"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <p class="mt-4 text-sm leading-relaxed text-mist">{{ t('designSystem.dialogBody') }}</p>
+        <div class="mt-7 flex justify-end gap-3">
+          <UiButton size="sm" variant="secondary" @click="closeModal">
+            {{ t('designSystem.cancel') }}
+          </UiButton>
+          <UiButton size="sm" @click="closeModal">{{ t('designSystem.confirm') }}</UiButton>
+        </div>
+      </section>
+    </div>
+  </Teleport>
 </template>

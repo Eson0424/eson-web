@@ -8,7 +8,16 @@ export const LAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
  * 发布状态（DRAFT / PUBLISHED / ARCHIVED，DATABASE §14）由 API 控制：
  * Public API 只返回 PUBLISHED，因此前端不展示发布状态。
  */
-export type LabStatus = 'prototype' | 'ongoing' | 'research' | 'paused'
+export type LabStatus =
+  | 'researching'
+  | 'building'
+  | 'testing'
+  | 'completed'
+  | 'archived'
+  | 'prototype'
+  | 'ongoing'
+  | 'research'
+  | 'paused'
 
 /** Case 结构顺序（PRD §11.3、DESIGN §16） */
 export const LAB_SECTION_ORDER = [

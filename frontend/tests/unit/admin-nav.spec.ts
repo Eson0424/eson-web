@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { ADMIN_NAV_ITEMS, ADMIN_PLACEHOLDER_ROUTES, isAdminNavItemActive } from '../../app/utils/admin-nav'
+import {
+  ADMIN_NAV_GROUPS,
+  ADMIN_NAV_ITEMS,
+  ADMIN_PLACEHOLDER_ROUTES,
+  adminBreadcrumbs,
+  isAdminNavItemActive,
+} from '../../app/utils/admin-nav'
 
 // Phase 4-A：Admin 导航与路由占位契约。
 
 const APPROVED_ROUTES = [
   '/admin',
-  '/admin/content-source',
+  '/admin/writing',
+  '/admin/work',
+  '/admin/lab',
   '/admin/media',
   '/admin/messages',
+  '/admin/content-source',
   '/admin/settings',
 ]
 
@@ -20,22 +29,8 @@ describe('admin navigation', () => {
     expect(new Set(ADMIN_NAV_ITEMS.map((item) => item.key)).size).toBe(ADMIN_NAV_ITEMS.length)
   })
 
-  it('marks every not-yet-implemented module as a placeholder route', () => {
-    // 已实现：统一内容源、Media、Messages
-    const implemented = [
-      '/admin',
-      '/admin/content-source',
-      '/admin/media',
-      '/admin/messages',
-    ]
-
-    expect(ADMIN_PLACEHOLDER_ROUTES).toEqual(
-      APPROVED_ROUTES.filter((route) => !implemented.includes(route)),
-    )
-
-    for (const route of ADMIN_PLACEHOLDER_ROUTES) {
-      expect(ADMIN_NAV_ITEMS.some((item) => item.to === route)).toBe(true)
-    }
+  it('has no placeholder routes after the admin console rollout', () => {
+    expect(ADMIN_PLACEHOLDER_ROUTES).toEqual([])
   })
 
   it('matches the dashboard only on the exact route', () => {
@@ -51,5 +46,21 @@ describe('admin navigation', () => {
     expect(isAdminNavItemActive('/admin/content-source', contentSource)).toBe(true)
     expect(isAdminNavItemActive('/admin/content-source/writing', contentSource)).toBe(true)
     expect(isAdminNavItemActive('/admin/work', contentSource)).toBe(false)
+  })
+
+  it('groups every navigation item exactly once', () => {
+    const grouped = ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+
+    expect(grouped).toEqual(ADMIN_NAV_ITEMS.map((item) => item.key))
+    expect(new Set(grouped).size).toBe(grouped.length)
+  })
+
+  it('builds breadcrumbs for list and editor routes', () => {
+    expect(adminBreadcrumbs('/admin/writing')).toEqual([
+      { labelKey: 'admin.nav.dashboard', to: '/admin' },
+      { labelKey: 'admin.nav.writing', to: '/admin/writing' },
+    ])
+    expect(adminBreadcrumbs('/admin/work/new').at(-1)?.labelKey).toBe('admin.header.new')
+    expect(adminBreadcrumbs('/admin/work/123/edit').at(-1)?.labelKey).toBe('admin.header.edit')
   })
 })

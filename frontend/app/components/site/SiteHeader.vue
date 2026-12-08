@@ -1,12 +1,5 @@
 <script setup lang="ts">
-type NavKey = 'work' | 'designSystem' | 'about' | 'lab'
-
-const NAV_ITEMS: Array<{ key: NavKey; to: string }> = [
-  { key: 'work', to: '/work' },
-  { key: 'designSystem', to: '/design-system' },
-  { key: 'about', to: '/about' },
-  { key: 'lab', to: '/lab' },
-]
+import { isActiveNavigationPath, PRIMARY_NAV_ITEMS } from '~/utils/site-navigation'
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -18,10 +11,12 @@ const isMenuOpen = ref(false)
 const menuPanel = useTemplateRef<HTMLElement>('menuPanel')
 const toggleButton = useTemplateRef<HTMLButtonElement>('toggleButton')
 
-const navItems = computed(() => NAV_ITEMS.map((item) => ({ ...item, label: t(`nav.${item.key}`) })))
+const navItems = computed(() =>
+  PRIMARY_NAV_ITEMS.map((item) => ({ ...item, label: t(`nav.${item.key}`) })),
+)
 
 function isActiveRoute(to: string) {
-  return route.path === to || route.path.startsWith(`${to}/`)
+  return isActiveNavigationPath(route.path, to)
 }
 
 async function toggleMenu() {
@@ -95,7 +90,7 @@ onScopeDispose(() => {
 
       <div class="aurora-header__actions">
         <AuroraLocaleSwitcher />
-        <span class="hidden md:inline-flex">
+        <span class="hidden lg:inline-flex">
           <UiButton size="sm" to="/contact">
             {{ t('footer.ctaAction') }}
           </UiButton>

@@ -5,7 +5,12 @@ import {
 } from '../../app/data/content.generated'
 
 const LOCALES = ['zh-CN', 'en-US'] as const
-const EXPECTED_PROJECT_SLUGS = ['eson-web', 'amazon-ai', 'amazon-us-marketplace']
+const EXPECTED_PROJECT_SLUGS = [
+  'forgeos-personal-workbench',
+  'eson-web',
+  'amazon-ai',
+  'amazon-us-marketplace',
+]
 const EXPECTED_LAB_SLUGS = ['comfyui-aigc-workflow']
 const EXPECTED_WRITING_SLUGS = [
   'why-i-built-eson-web',
@@ -27,6 +32,9 @@ describe('Knowledge Base generated website content', () => {
       const content = WEBSITE_CONTENT[locale]
 
       expect(content.projects.map((item) => item.slug)).toEqual(EXPECTED_PROJECT_SLUGS)
+      expect(content.projects.filter((item) => item.featured).map((item) => item.slug)).toEqual(
+        EXPECTED_PROJECT_SLUGS,
+      )
       expect(content.labs.map((item) => item.slug)).toEqual(EXPECTED_LAB_SLUGS)
       expect(content.writing.map((item) => item.slug)).toEqual(EXPECTED_WRITING_SLUGS)
       expect(content.experiences).toHaveLength(6)

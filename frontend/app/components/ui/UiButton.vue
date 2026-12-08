@@ -10,6 +10,7 @@ const {
   href,
   type = 'button',
   disabled = false,
+  loading = false,
   block = false,
   external = false,
 } = defineProps<{
@@ -20,6 +21,7 @@ const {
   href?: string
   type?: 'button' | 'submit' | 'reset'
   disabled?: boolean
+  loading?: boolean
   block?: boolean
   external?: boolean
 }>()
@@ -36,7 +38,7 @@ const SIZE_CLASSES = {
   lg: 'min-h-14 px-7 text-base',
 } as const
 
-const isInactive = computed(() => disabled)
+const isInactive = computed(() => disabled || loading)
 const isButton = computed(() => !to && !href)
 
 const tag = computed(() => {
@@ -72,6 +74,7 @@ defineExpose({
   <component
     :is="tag"
     ref="root"
+    :aria-busy="loading ? 'true' : undefined"
     :aria-disabled="isInactive ? 'true' : undefined"
     :class="classes"
     :disabled="isButton && isInactive ? true : undefined"
@@ -81,8 +84,13 @@ defineExpose({
     :to="to"
     :type="isButton ? type : undefined"
   >
+    <span
+      v-if="loading"
+      aria-hidden="true"
+      class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none"
+    />
     <slot name="leading" />
-    <slot />
+    <span :class="loading && 'opacity-75'"><slot /></span>
     <slot name="trailing" />
   </component>
 </template>

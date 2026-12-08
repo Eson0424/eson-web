@@ -4,7 +4,6 @@ import {
   sortExperiences,
   splitHeadlineLines,
   statusTone,
-  uniqueTechnologies,
 } from '~/utils/aurora'
 import { createPersonSchema, createWebsiteSchema } from '~/utils/structured-data'
 
@@ -18,16 +17,17 @@ const { items: experiences } = useExperienceList()
 const { items: writings } = useWritingList()
 
 const heroLines = computed(() => splitHeadlineLines(content.value.hero.headline))
-const sortedExperiences = computed(() => sortExperiences(experiences.value))
 const recentExperiences = computed(() =>
-  sortedExperiences.value.filter((item) => item.employmentType !== 'OTHER').slice(0, 2),
+  sortExperiences(
+    experiences.value.filter((item) => item.employmentType !== 'OTHER'),
+  ).slice(0, 2),
 )
-const stack = computed(() =>
-  projects.value[0]?.technologies.slice(0, 6) ?? uniqueTechnologies(generated.value.technology, 6),
-)
-const tickerWords = computed(() =>
-  Array.from(new Set([...stack.value, 'Nuxt', 'Vue', 'TypeScript', 'NestJS', 'PostgreSQL', 'Docker'])),
-)
+const technologyGroups = computed(() => generated.value.technology.slice(0, 6))
+const tickerWords = computed(() => [
+  ...generated.value.technology.flatMap((group) => group.technologies).slice(0, 8),
+  'Nuxt',
+  'TypeScript',
+])
 
 const stats = computed(() => [
   {
@@ -112,10 +112,8 @@ useHead(() => ({
 
 <template>
   <div class="relative">
-    <TechTicker :words="tickerWords" />
-
     <div class="aurora-wrap relative z-10">
-      <section class="grid grid-cols-1 items-center gap-12 py-16 md:grid-cols-2 md:gap-16 md:py-32">
+      <section class="grid grid-cols-1 items-center gap-12 py-16 md:grid-cols-2 md:gap-16 md:py-28">
         <UiReveal>
           <p class="mb-5 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
             {{ content.hero.kicker }}
@@ -130,7 +128,7 @@ useHead(() => ({
             {{ content.hero.lead }}
           </p>
           <div class="mb-6 flex flex-wrap gap-4">
-            <UiButton size="lg" to="/work">
+            <UiButton size="lg" :to="content.hero.primaryAction.to ?? '/work'">
               {{ content.hero.primaryAction.label }}
               <span aria-hidden="true">↗</span>
             </UiButton>
@@ -175,7 +173,10 @@ useHead(() => ({
               <div class="mt-6 border-t border-hairline pt-5">
                 <p class="aurora-stack-label">{{ t('home.stackLabel') }}</p>
                 <div class="aurora-stack-list">
-                  <span v-for="(technology, index) in stack" :key="technology">
+                  <span
+                    v-for="(technology, index) in generated.technology[0]?.technologies.slice(0, 6)"
+                    :key="technology"
+                  >
                     [0{{ index + 1 }}] {{ technology }}
                   </span>
                 </div>
@@ -183,44 +184,18 @@ useHead(() => ({
 
               <div class="mt-6 flex items-center gap-2">
                 <span class="aurora-terminal__prompt">➜</span>
-                <span class="aurora-terminal__cursor" />
+                <span class="aurora-terminal__cursor" aria-hidden="true" />
               </div>
             </div>
           </div>
         </UiReveal>
       </section>
+    </div>
 
-      <section class="border-t border-hairline py-16 md:py-24">
-        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="mb-2 font-aurora-mono text-[12px] uppercase tracking-[0.2em] text-haze">
-              {{ t('home.recentExperience') }}
-            </p>
-            <h2 class="text-2xl font-semibold text-fog">{{ t('experience.listTitle') }}</h2>
-          </div>
-          <NuxtLink class="inline-flex min-h-11 items-center text-sm font-medium text-mist transition-colors hover:text-fog" to="/experience">
-            {{ t('common.viewAll') }} ↗
-          </NuxtLink>
-        </div>
+    <TechTicker :words="tickerWords" />
 
-        <div class="grid gap-6 md:grid-cols-2">
-          <UiReveal
-            v-for="(item, index) in recentExperiences"
-            :key="item.id"
-            :delay="index * 80"
-            class="h-full"
-          >
-            <article class="aurora-card h-full">
-              <p class="font-aurora-mono text-xs text-haze">{{ item.period }}</p>
-              <h3 class="mt-4 text-lg font-semibold text-fog">{{ item.title }}</h3>
-              <p v-if="item.organization" class="mt-1 text-sm text-mist">{{ item.organization }}</p>
-              <p class="mt-3 text-sm leading-relaxed text-mist">{{ item.summary }}</p>
-            </article>
-          </UiReveal>
-        </div>
-      </section>
-
-      <section class="py-16 md:py-24">
+    <div class="aurora-wrap relative z-10">
+      <section id="work" class="scroll-mt-24 border-t border-hairline py-16 md:py-24">
         <WorkCarousel
           :eyebrow="t('home.featuredEyebrow')"
           :items="projects"
@@ -246,13 +221,13 @@ useHead(() => ({
               </div>
 
               <div>
-                <div class="mb-4 flex items-center gap-4">
+                <div class="mb-4 flex flex-wrap items-center gap-3">
                   <span class="font-aurora-mono text-sm text-haze">
                     {{ String(index + 1).padStart(2, '0') }}
                   </span>
-                  <UiBadge v-if="item.projectStatus" :tone="statusTone(item.projectStatus)" dot>
-                    {{ item.projectStatus }}
-                  </UiBadge>
+                  <span v-for="category in item.categories" :key="category" class="aurora-chip">
+                    {{ category }}
+                  </span>
                 </div>
                 <h3 class="mb-3 text-2xl font-semibold text-fog">{{ item.title }}</h3>
                 <p class="mb-5 leading-relaxed text-mist">{{ item.summary }}</p>
@@ -261,17 +236,181 @@ useHead(() => ({
                     {{ technology }}
                   </span>
                 </div>
-                <NuxtLink
-                  class="inline-flex min-h-11 items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
-                  :to="`/work/${item.slug}`"
-                >
-                  {{ t('work.viewCaseStudy') }}
-                  <span aria-hidden="true">→</span>
-                </NuxtLink>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <UiBadge v-if="item.projectStatus" :tone="statusTone(item.projectStatus)" dot>
+                    {{ item.projectStatus }}
+                  </UiBadge>
+                  <NuxtLink
+                    class="inline-flex min-h-11 items-center gap-2 font-semibold text-fog transition-colors hover:text-aurora-teal"
+                    :to="`/work/${item.slug}`"
+                  >
+                    {{ t('work.viewCaseStudy') }}
+                    <span aria-hidden="true">→</span>
+                  </NuxtLink>
+                </div>
               </div>
             </article>
           </template>
         </WorkCarousel>
+        <div class="mt-8 flex justify-end">
+          <NuxtLink class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-mist hover:text-fog" to="/work">
+            {{ t('home.viewAllWork') }} <span aria-hidden="true">↗</span>
+          </NuxtLink>
+        </div>
+      </section>
+
+      <section id="capabilities" class="scroll-mt-24 border-t border-hairline py-16 md:py-24">
+        <div class="mb-10 max-w-2xl">
+          <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+            {{ content.capabilities.kicker }}
+          </p>
+          <h2 class="text-3xl font-bold text-fog md:text-4xl">{{ content.capabilities.title }}</h2>
+          <p class="mt-4 text-lg leading-relaxed text-mist">{{ content.capabilities.lede }}</p>
+        </div>
+
+        <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <UiReveal
+            v-for="(item, index) in content.capabilities.items"
+            :key="item.id"
+            :delay="index * 60"
+          >
+            <article class="aurora-card aurora-card--hover h-full">
+              <p class="font-aurora-mono text-xs text-haze">{{ String(index + 1).padStart(2, '0') }}</p>
+              <h3 class="mt-4 text-lg font-semibold text-fog">{{ item.title }}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-mist">{{ item.description }}</p>
+              <div class="mt-5 flex flex-wrap gap-2">
+                <span v-for="technology in item.technologies" :key="technology" class="aurora-chip">
+                  {{ technology }}
+                </span>
+              </div>
+            </article>
+          </UiReveal>
+        </div>
+      </section>
+
+      <section class="border-t border-hairline py-16 md:py-24">
+        <div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+          <div>
+            <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+              {{ t('home.currentDirectionEyebrow') }}
+            </p>
+            <h2 class="text-3xl font-bold leading-tight text-fog md:text-4xl">
+              <template v-for="(line, index) in content.intro.headline" :key="index">
+                <br v-if="index > 0">
+                {{ line }}
+              </template>
+            </h2>
+          </div>
+          <div class="rounded-[24px] border border-hairline bg-panel p-7 md:p-10">
+            <p class="text-lg leading-relaxed text-mist">{{ content.intro.body }}</p>
+            <div class="mt-7 flex flex-wrap gap-2">
+              <span v-for="area in content.intro.focusAreas" :key="area" class="aurora-chip">
+                {{ area }}
+              </span>
+            </div>
+            <NuxtLink class="mt-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-fog hover:text-aurora-teal" to="/about">
+              {{ t('home.aboutDirection') }} <span aria-hidden="true">→</span>
+            </NuxtLink>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-t border-hairline py-16 md:py-24">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+              {{ t('home.recentExperience') }}
+            </p>
+            <h2 class="text-3xl font-bold text-fog md:text-4xl">{{ t('experience.listTitle') }}</h2>
+          </div>
+          <NuxtLink class="inline-flex min-h-11 items-center text-sm font-medium text-mist hover:text-fog" to="/experience">
+            {{ t('common.viewAll') }} ↗
+          </NuxtLink>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <UiReveal
+            v-for="(item, index) in recentExperiences"
+            :key="item.id"
+            :delay="index * 80"
+            class="h-full"
+          >
+            <article class="aurora-card h-full">
+              <p class="font-aurora-mono text-xs text-haze">{{ item.period }}</p>
+              <h3 class="mt-4 text-xl font-semibold text-fog">{{ item.title }}</h3>
+              <p v-if="item.organization" class="mt-1 text-sm text-mist">{{ item.organization }}</p>
+              <p class="mt-4 text-sm leading-relaxed text-mist">{{ item.summary }}</p>
+            </article>
+          </UiReveal>
+        </div>
+      </section>
+
+      <section class="border-t border-hairline py-16 md:py-24">
+        <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+              {{ t('home.technologyEyebrow') }}
+            </p>
+            <h2 class="text-3xl font-bold text-fog md:text-4xl">{{ t('home.technologyTitle') }}</h2>
+          </div>
+          <NuxtLink class="inline-flex min-h-11 items-center text-sm font-medium text-mist hover:text-fog" to="/about">
+            {{ t('home.viewCapabilities') }} ↗
+          </NuxtLink>
+        </div>
+
+        <div class="grid gap-5 md:grid-cols-2">
+          <article v-for="group in technologyGroups" :key="group.id" class="aurora-card">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="font-aurora-mono text-xs uppercase tracking-widest text-aurora-teal">{{ group.category }}</p>
+                <h3 class="mt-3 text-lg font-semibold text-fog">{{ group.name }}</h3>
+              </div>
+              <span class="font-aurora-mono text-xs text-haze">{{ group.technologies.length }}</span>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-mist">{{ group.description }}</p>
+            <div class="mt-5 flex flex-wrap gap-2">
+              <span v-for="technology in group.technologies.slice(0, 5)" :key="technology" class="aurora-chip">
+                {{ technology }}
+              </span>
+              <span v-if="group.technologies.length > 5" class="aurora-chip">
+                +{{ group.technologies.length - 5 }}
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="border-t border-hairline py-16 md:py-24">
+        <div class="overflow-hidden rounded-[24px] border border-hairline bg-panel p-8 md:p-12">
+          <div class="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
+            <div>
+              <p class="mb-3 font-aurora-mono text-xs uppercase tracking-[0.2em] text-aurora-teal">
+                {{ t('home.contactEyebrow') }}
+              </p>
+              <h2 class="text-3xl font-bold leading-tight text-fog md:text-5xl">
+                <template v-for="(line, index) in content.contact.headline" :key="index">
+                  <br v-if="index > 0">
+                  {{ line }}
+                </template>
+              </h2>
+              <p class="mt-5 max-w-2xl text-lg leading-relaxed text-mist">{{ content.contact.body }}</p>
+            </div>
+            <UiButton :to="content.contact.action.to ?? '/contact'" shape="pill" size="lg">
+              {{ content.contact.action.label }}
+              <span aria-hidden="true">↗</span>
+            </UiButton>
+          </div>
+          <div class="mt-8 flex flex-wrap gap-5 border-t border-hairline pt-6 text-sm">
+            <a
+              v-for="social in content.contact.socials"
+              :key="social.label"
+              :href="social.href"
+              class="inline-flex min-h-11 items-center font-semibold text-fog hover:text-aurora-teal"
+            >
+              {{ social.label }} <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
       </section>
     </div>
   </div>

@@ -1,6 +1,13 @@
 <script setup lang="ts">
+import type { WorkDetail } from '~/types/work'
 import { statusTone } from '~/utils/aurora'
+import { resolveExternalContentUrl } from '~/utils/external-url'
 import { createBreadcrumbSchema, createCreativeWorkSchema } from '~/utils/structured-data'
+import { buildWorkCaseStudySections } from '~/utils/work-case-study'
+
+definePageMeta({
+  key: (route) => route.fullPath,
+})
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -19,9 +26,9 @@ if (notFound.value) {
   })
 }
 
-const detail = work.value
+const detail = computed(() => work.value as WorkDetail)
 
-if (!detail) {
+if (!work.value) {
   throw createError({
     statusCode: 500,
     statusMessage: t('states.errorWork'),
@@ -31,37 +38,51 @@ if (!detail) {
 }
 
 const { items } = useWorkList()
-const currentIndex = computed(() => items.value.findIndex((item) => item.slug === detail.slug))
+const currentIndex = computed(() =>
+  items.value.findIndex((item) => item.slug === detail.value?.slug),
+)
 const previous = computed(() =>
   currentIndex.value > 0 ? (items.value[currentIndex.value - 1] ?? null) : null,
 )
 const next = computed(() => items.value[currentIndex.value + 1] ?? null)
-const tone = computed(() => statusTone(detail.projectStatus))
+const tone = computed(() => statusTone(detail.value?.projectStatus))
+const caseSections = computed(() =>
+  detail.value ? buildWorkCaseStudySections(detail.value) : [],
+)
 
-const pageTitle = computed(() => detail.seoTitle ?? `${detail.title} — ESON`)
-const description = computed(() => detail.seoDescription ?? detail.summary)
+const pageTitle = computed(() => detail.value?.seoTitle ?? `${detail.value?.title ?? ''} — ESON`)
+const description = computed(() => detail.value?.seoDescription ?? detail.value?.summary ?? '')
 const canonicalUrl = computed(() =>
-  new URL(`/work/${detail.slug}`, runtimeConfig.public.siteUrl).toString(),
+  new URL(`/work/${detail.value?.slug ?? ''}`, runtimeConfig.public.siteUrl).toString(),
+)
+const safeProjectUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.projectUrl, runtimeConfig.public.siteUrl, route.path),
+)
+const safeGithubUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.githubUrl, runtimeConfig.public.siteUrl, route.path),
+)
+const safeDemoUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.demoUrl, runtimeConfig.public.siteUrl, route.path),
 )
 
 const creativeWorkJsonLd = computed(() =>
   createCreativeWorkSchema({
     type: 'CreativeWork',
-    name: detail.title,
+    name: detail.value?.title ?? '',
     description: description.value,
     url: canonicalUrl.value,
     inLanguage: locale.value,
     siteUrl: runtimeConfig.public.siteUrl,
-    datePublished: detail.publishedAt,
-    keywords: detail.technologies,
-    section: detail.categories[0],
+    datePublished: detail.value?.publishedAt,
+    keywords: detail.value?.technologies,
+    section: detail.value?.categories[0],
   }),
 )
 const breadcrumbJsonLd = computed(() =>
   createBreadcrumbSchema(runtimeConfig.public.siteUrl, [
     { name: t('nav.home'), path: '/' },
     { name: t('nav.work'), path: '/work' },
-    { name: detail.title, path: `/work/${detail.slug}` },
+    { name: detail.value?.title ?? '', path: `/work/${detail.value?.slug ?? ''}` },
   ]),
 )
 
@@ -119,8 +140,8 @@ useHead(() => ({
 
       <div class="mt-8 flex flex-wrap gap-5 text-sm">
         <a
-          v-if="detail.projectUrl"
-          :href="detail.projectUrl"
+          v-if="safeProjectUrl"
+          :href="safeProjectUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -128,8 +149,8 @@ useHead(() => ({
           {{ t('work.linkProject') }} <span aria-hidden="true">↗</span>
         </a>
         <a
-          v-if="detail.githubUrl"
-          :href="detail.githubUrl"
+          v-if="safeGithubUrl"
+          :href="safeGithubUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -137,8 +158,8 @@ useHead(() => ({
           {{ t('common.github') }} <span aria-hidden="true">↗</span>
         </a>
         <a
-          v-if="detail.demoUrl"
-          :href="detail.demoUrl"
+          v-if="safeDemoUrl"
+          :href="safeDemoUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -148,8 +169,22 @@ useHead(() => ({
       </div>
     </header>
 
+    <div
+      v-if="!detail.cover && !detail.gallery.length"
+      class="flex min-h-52 items-center justify-center rounded-2xl border border-dashed border-hairline bg-white/[0.015] px-6 text-center"
+      role="img"
+      :aria-label="t('common.imageUnavailable')"
+    >
+      <div>
+        <p class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+          {{ t('work.visualArchive') }}
+        </p>
+        <p class="mt-3 text-sm text-mist">{{ t('common.imageUnavailable') }}</p>
+      </div>
+    </div>
+
     <section
-      v-for="(section, index) in detail.sections"
+      v-for="(section, index) in caseSections"
       :key="section.id"
       class="border-t border-hairline py-10 md:py-14"
     >
@@ -159,7 +194,7 @@ useHead(() => ({
             {{ String(index + 1).padStart(2, '0') }}
           </p>
           <h2 class="mt-2 text-sm font-semibold uppercase tracking-[0.16em] text-mist">
-            {{ section.title }}
+            {{ t(section.titleKey) }}
           </h2>
         </header>
 
@@ -169,6 +204,10 @@ useHead(() => ({
           <ul v-if="section.bullets?.length" class="list-disc space-y-2 pl-5">
             <li v-for="bullet in section.bullets" :key="bullet">{{ bullet }}</li>
           </ul>
+
+          <div v-if="section.id === 'status'" class="pt-2">
+            <UiBadge v-if="detail.projectStatus" :tone="tone" dot>{{ detail.projectStatus }}</UiBadge>
+          </div>
 
           <div v-if="section.kind === 'technology'" class="flex flex-wrap gap-2 pt-2">
             <span v-for="technology in detail.technologies" :key="technology" class="aurora-chip">

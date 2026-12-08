@@ -1,6 +1,12 @@
 <script setup lang="ts">
+import type { LabDetail } from '~/types/lab'
 import { statusTone } from '~/utils/aurora'
+import { resolveExternalContentUrl } from '~/utils/external-url'
 import { createBreadcrumbSchema, createCreativeWorkSchema } from '~/utils/structured-data'
+
+definePageMeta({
+  key: (route) => route.fullPath,
+})
 
 const route = useRoute()
 const { t, locale } = useI18n()
@@ -19,9 +25,9 @@ if (notFound.value) {
   })
 }
 
-const detail = experiment.value
+const detail = computed(() => experiment.value as LabDetail)
 
-if (!detail) {
+if (!experiment.value) {
   throw createError({
     statusCode: 500,
     statusMessage: t('states.errorLab'),
@@ -31,37 +37,53 @@ if (!detail) {
 }
 
 const { items } = useLabList()
-const tone = computed(() => statusTone(detail.status))
-const statusLabel = computed(() => t(`lab.status.${detail.status}`))
+const tone = computed(() => statusTone(detail.value?.status))
+const statusLabel = computed(() => t(`lab.status.${detail.value?.status ?? 'researching'}`))
+const currentIndex = computed(() =>
+  items.value.findIndex((item) => item.slug === detail.value?.slug),
+)
+const previousExperiment = computed(() =>
+  currentIndex.value > 0 ? (items.value[currentIndex.value - 1] ?? null) : null,
+)
 const nextExperiment = computed(() => {
-  const index = items.value.findIndex((item) => item.slug === detail.slug)
-  return index >= 0 && items.value.length > 1 ? items.value[(index + 1) % items.value.length] : null
+  return currentIndex.value >= 0 && items.value.length > 1
+    ? items.value[(currentIndex.value + 1) % items.value.length] ?? null
+    : null
 })
 
-const pageTitle = computed(() => detail.seoTitle ?? `${detail.title} — ESON`)
-const description = computed(() => detail.seoDescription ?? detail.summary)
+const pageTitle = computed(() => detail.value?.seoTitle ?? `${detail.value?.title ?? ''} — ESON`)
+const description = computed(() => detail.value?.seoDescription ?? detail.value?.summary ?? '')
 const canonicalUrl = computed(() =>
-  new URL(`/lab/${detail.slug}`, runtimeConfig.public.siteUrl).toString(),
+  new URL(`/lab/${detail.value?.slug ?? ''}`, runtimeConfig.public.siteUrl).toString(),
+)
+const safeProjectUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.projectUrl, runtimeConfig.public.siteUrl, route.path),
+)
+const safeGithubUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.githubUrl, runtimeConfig.public.siteUrl, route.path),
+)
+const safeDemoUrl = computed(() =>
+  resolveExternalContentUrl(detail.value?.demoUrl, runtimeConfig.public.siteUrl, route.path),
 )
 
 const schema = computed(() =>
   createCreativeWorkSchema({
     type: 'CreativeWork',
-    name: detail.title,
+    name: detail.value?.title ?? '',
     description: description.value,
     url: canonicalUrl.value,
     inLanguage: locale.value,
     siteUrl: runtimeConfig.public.siteUrl,
-    datePublished: detail.publishedAt,
-    keywords: detail.technologies,
-    section: detail.categories[0],
+    datePublished: detail.value?.publishedAt,
+    keywords: detail.value?.technologies,
+    section: detail.value?.categories[0],
   }),
 )
 const breadcrumbSchema = computed(() =>
   createBreadcrumbSchema(runtimeConfig.public.siteUrl, [
     { name: t('nav.home'), path: '/' },
     { name: t('nav.lab'), path: '/lab' },
-    { name: detail.title, path: `/lab/${detail.slug}` },
+    { name: detail.value?.title ?? '', path: `/lab/${detail.value?.slug ?? ''}` },
   ]),
 )
 
@@ -120,8 +142,8 @@ useHead(() => ({
 
       <div class="mt-8 flex flex-wrap gap-5 text-sm">
         <a
-          v-if="detail.projectUrl"
-          :href="detail.projectUrl"
+          v-if="safeProjectUrl"
+          :href="safeProjectUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -129,8 +151,8 @@ useHead(() => ({
           {{ t('lab.linkProject') }} <span aria-hidden="true">↗</span>
         </a>
         <a
-          v-if="detail.githubUrl"
-          :href="detail.githubUrl"
+          v-if="safeGithubUrl"
+          :href="safeGithubUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -138,8 +160,8 @@ useHead(() => ({
           {{ t('common.github') }} <span aria-hidden="true">↗</span>
         </a>
         <a
-          v-if="detail.demoUrl"
-          :href="detail.demoUrl"
+          v-if="safeDemoUrl"
+          :href="safeDemoUrl"
           class="inline-flex min-h-6 items-center gap-2 font-semibold text-fog hover:text-aurora-teal"
           rel="noopener noreferrer"
           target="_blank"
@@ -148,6 +170,20 @@ useHead(() => ({
         </a>
       </div>
     </header>
+
+    <div
+      v-if="!detail.cover && !detail.gallery.length"
+      class="mb-10 flex min-h-48 items-center justify-center rounded-2xl border border-dashed border-hairline bg-white/[0.015] px-6 text-center"
+      role="img"
+      :aria-label="t('common.imageUnavailable')"
+    >
+      <div>
+        <p class="font-aurora-mono text-xs uppercase tracking-[0.2em] text-haze">
+          {{ t('lab.visualArchive') }}
+        </p>
+        <p class="mt-3 text-sm text-mist">{{ t('common.imageUnavailable') }}</p>
+      </div>
+    </div>
 
     <section
       v-for="(section, index) in detail.sections"
@@ -201,18 +237,32 @@ useHead(() => ({
       </div>
     </section>
 
-    <nav class="border-t border-hairline py-10">
+    <nav class="grid gap-4 border-t border-hairline py-10 md:grid-cols-2">
+      <NuxtLink
+        v-if="previousExperiment"
+        :to="`/lab/${previousExperiment.slug}`"
+        class="aurora-card aurora-card--hover block"
+      >
+        <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
+          ← {{ t('lab.previousExperiment') }}
+        </p>
+        <p class="mt-3 text-lg font-semibold text-fog">{{ previousExperiment.title }}</p>
+      </NuxtLink>
       <NuxtLink
         v-if="nextExperiment"
         :to="`/lab/${nextExperiment.slug}`"
-        class="aurora-card aurora-card--hover block"
+        class="aurora-card aurora-card--hover block md:col-start-2 md:text-right"
       >
         <p class="font-aurora-mono text-[12px] uppercase tracking-widest text-haze">
           {{ t('lab.nextExperiment') }} →
         </p>
         <p class="mt-3 text-lg font-semibold text-fog">{{ nextExperiment.title }}</p>
       </NuxtLink>
-      <NuxtLink v-else class="inline-flex min-h-6 items-center text-sm font-semibold text-fog hover:text-aurora-teal" to="/lab">
+      <NuxtLink
+        v-if="!previousExperiment && !nextExperiment"
+        class="inline-flex min-h-6 items-center text-sm font-semibold text-fog hover:text-aurora-teal"
+        to="/lab"
+      >
         ← {{ t('lab.backToLab') }}
       </NuxtLink>
     </nav>
