@@ -158,12 +158,14 @@ Authentication
 Database
 API
 Admin
-Content Management
+Content Source（生成快照的只读 Admin 入口）
 Error Handling
 Validation
 Testing
 Deployment
 ```
+
+> 内容编辑能力位于仓库外的 `ESON-Knowledge-Base`；本仓库的 Admin 不写业务内容（§15、§18）。
 
 ---
 
@@ -174,7 +176,7 @@ Deployment
 例如：
 
 ```text
-WebGL unavailable
+动效不可用（prefers-reduced-motion / CSS 动画未生效）
         ↓
 正常 Hero
 ```
@@ -182,7 +184,7 @@ WebGL unavailable
 而不是：
 
 ```text
-WebGL unavailable
+动效不可用
         ↓
 页面无法使用
 ```
@@ -278,11 +280,8 @@ Pinia
 Tailwind CSS
 @nuxtjs/i18n（strategy: no_prefix）
 Axios / Fetch abstraction
-GSAP
-Lenis
-Three.js（按需）
+CSS + requestAnimationFrame 动效（未使用 GSAP / Lenis / Three.js）
 Vitest
-Playwright
 ```
 
 Nuxt 负责：
@@ -347,15 +346,12 @@ frontend/
 │   └── admin/
 │       ├── login.vue
 │       ├── index.vue
-│       ├── work/
-│       ├── lab/
-│       ├── writing/
-│       ├── experience/
-│       ├── categories/
-│       ├── tags/
+│       ├── content-source.vue   （唯一权威 Admin 内容入口，只读）
+│       ├── categories.vue       （占位页）
+│       ├── tags.vue             （占位页）
 │       ├── media/
-│       ├── messages/
-│       └── settings/
+│       ├── messages.vue
+│       └── settings.vue
 │
 ├── plugins/
 │
@@ -371,6 +367,10 @@ frontend/
 ├── nuxt.config.ts
 └── package.json
 ```
+
+> 旧 Admin 内容编辑页（`pages/admin/work|lab|writing|experience/**`）已随旧 CMS 管线一起下线，
+> 不再有 `new` / `[id]/edit` 路由；Admin 内容只能通过 `/admin/content-source` 只读查看
+> Knowledge Base 快照（见 §17、§18）。
 
 ---
 
@@ -400,17 +400,32 @@ Service
 API
 ```
 
-例如：
+Public 页面读取生成快照，不经过内容 API：
 
 ```text
 pages/work/[slug].vue
         ↓
-useWork()
+useWorkDetail()
         ↓
-work.service.ts
+useGeneratedContent()
         ↓
-GET /api/v1/work/:slug
+frontend/app/data/content.generated.ts
 ```
+
+Admin 页面仍走完整链路：
+
+```text
+pages/admin/content-source.vue
+        ↓
+useAdminKnowledgeContent()
+        ↓
+services/knowledge-content.service.ts
+        ↓
+GET /api/v1/admin/knowledge-content/items
+```
+
+> 旧 Public 内容 service（`work|lab|writing|experience.service.ts`）与旧 Admin 内容
+> service（`admin-work|lab|writing|experience.service.ts`）已随旧 CMS 管线下线并删除。
 
 ---
 
@@ -712,28 +727,33 @@ backend/
 ├── src/
 │   │
 │   ├── common/
-│   │   ├── decorators/
-│   │   ├── guards/
+│   │   ├── constants/
+│   │   ├── dto/
+│   │   ├── errors/
 │   │   ├── filters/
 │   │   ├── interceptors/
-│   │   ├── pipes/
-│   │   └── constants/
+│   │   ├── logging/
+│   │   ├── types/
+│   │   └── utils/
 │   │
 │   ├── config/
+│   │
+│   ├── content/            （Knowledge Base 管理快照 + 内容导入 CLI）
 │   │
 │   ├── modules/
 │   │   │
 │   │   ├── auth/
 │   │   ├── users/
-│   │   ├── work/
-│   │   ├── lab/
-│   │   ├── writing/
-│   │   ├── experience/
-│   │   ├── categories/
-│   │   ├── tags/
+│   │   ├── work/            （薄 Controller → KnowledgeContentService）
+│   │   ├── lab/             （薄 Controller → KnowledgeContentService）
+│   │   ├── writing/         （薄 Controller → KnowledgeContentService）
+│   │   ├── experience/      （薄 Controller → KnowledgeContentService）
+│   │   ├── knowledge-content/
+│   │   ├── taxonomy/
 │   │   ├── media/
 │   │   ├── contact/
-│   │   └── settings/
+│   │   ├── settings/
+│   │   └── admin/
 │   │
 │   ├── prisma/
 │   │
@@ -766,16 +786,26 @@ Prisma
 Database
 ```
 
-例如：
+例如（运维数据，如联系消息）：
 
 ```text
-WorkController
+AdminContactController
       ↓
-WorkService
+AdminContactService
       ↓
 PrismaService
       ↓
 PostgreSQL
+```
+
+Public 内容不再走这条链路，而是读取生成快照：
+
+```text
+WorkController
+      ↓
+KnowledgeContentService
+      ↓
+backend/src/content/knowledge-content.generated.ts
 ```
 
 Controller：
@@ -796,6 +826,10 @@ Prisma：
 
 - 数据库访问
 
+> Controller 不得直接访问 Prisma：`admin-reference.controller.ts` 的分类 / 标签查询已下沉到
+> `admin-reference.service.ts`。旧的 `work|lab|writing|experience.service.ts` 与
+> `modules/admin/{work,lab,writing,experience}/**`、`modules/admin/shared/**` 已删除。
+
 ---
 
 # 15. Public / Admin Boundary
@@ -809,19 +843,24 @@ ADMIN
 
 Public 只允许访问公开数据。
 
-Admin 可以：
+Admin 当前可以：
 
 ```text
-Create
-Read
-Update
-Delete
-Publish
-Unpublish
-Upload
-Manage Messages
-Manage Settings
+Read（Knowledge Base 快照内容、统计、引用选项、消息、公开设置）
+Update（联系消息状态）
+Upload / Update alt / Delete（媒体库）
 ```
+
+Admin 当前**不具备**：
+
+```text
+Create / Update / Delete / Publish / Unpublish 业务内容
+写入 Knowledge Base
+```
+
+> 业务内容（Work / Lab / Writing / Experience 等）的唯一事实源是外部
+> `ESON-Knowledge-Base` 生成的快照；仓库内没有安全的 Knowledge Base 写入通道，
+> 因此 Admin 是只读内容入口（见 §17、§18 与 docs/CONTENT-PIPELINE.md）。
 
 ---
 
@@ -848,8 +887,8 @@ API Base URL：
 # 17. Public API
 
 > **2026-11-16 content boundary:** Work / Lab / Writing / Experience Public API
-> reads the generated `published + public` Knowledge Base snapshot. PostgreSQL
-> content services remain legacy compatibility code and are not the Public source.
+> reads the generated `published + public` Knowledge Base snapshot. 旧 PostgreSQL
+> 内容 service 与旧 Admin 内容 CRUD 已下线删除，Public 不再有任何数据库内容来源。
 
 主要公共 API：
 
@@ -865,6 +904,9 @@ GET /api/v1/writing/:slug
 
 GET /api/v1/experience
 
+GET /api/v1/categories
+GET /api/v1/tags
+
 POST /api/v1/contact
 ```
 
@@ -878,6 +920,10 @@ published
 
 Draft / Archived / restricted 数据不能通过 Public API 暴露。
 
+`/api/v1/categories` 与 `/api/v1/tags` 由 `TaxonomyService` 委托
+`KnowledgeContentService` 从同一快照派生，因此返回的 slug 可直接用于
+`/work`、`/lab`、`/writing` 的 `category` / `tag` 过滤。
+
 Admin 统一内容源：
 
 ```text
@@ -887,6 +933,7 @@ GET /api/v1/admin/knowledge-content/items/:kind/:id
 ```
 
 这些端点必须同时经过 JWT 与 ADMIN role guard，读取部署镜像内的完整管理快照。
+它们是只读端点：没有对应的 POST / PATCH / DELETE。
 
 ---
 
@@ -901,59 +948,50 @@ POST   /api/v1/auth/refresh
 GET    /api/v1/auth/me
 ```
 
-Work：
+Admin 内容（只读，Knowledge Base 管理快照）：
 
 ```text
-GET    /api/v1/admin/works
-GET    /api/v1/admin/works/:id
-POST   /api/v1/admin/works
-PATCH  /api/v1/admin/works/:id
-DELETE /api/v1/admin/works/:id
+GET    /api/v1/admin/knowledge-content/meta
+GET    /api/v1/admin/knowledge-content/items
+GET    /api/v1/admin/knowledge-content/items/:kind/:id
 ```
 
-> Work 的 Admin API 使用复数资源名 `works`（Phase 4-B 已实现），与 Frontend 路由 `/admin/work` 区分。
-> Lab 同样使用复数资源名 `labs`（Phase 4-C 已实现），与 Frontend 路由 `/admin/lab` 区分。
-> Writing 同样使用复数资源名 `writings`（Phase 4-D 已实现），与 Frontend 路由 `/admin/writing` 区分。
-> Experience 同样使用复数资源名 `experiences`（Phase 4-E 已实现），与 Frontend 路由 `/admin/experience` 区分。
+Admin 运维数据：
+
+```text
+GET    /api/v1/admin/stats
+GET    /api/v1/admin/categories
+GET    /api/v1/admin/tags
+GET    /api/v1/admin/media
+POST   /api/v1/admin/media
+PATCH  /api/v1/admin/media/:id
+DELETE /api/v1/admin/media/:id
+GET    /api/v1/admin/messages
+GET    /api/v1/admin/messages/:id
+PATCH  /api/v1/admin/messages/:id
+```
+
+> `/api/v1/admin/categories` 与 `/api/v1/admin/tags` 是只读引用选项，数据来自旧
+> PostgreSQL taxonomy 表（`AdminReferenceService`），**不是** Knowledge Base 快照；
+> Public 的分类 / 标签由 `/api/v1/categories`、`/api/v1/tags` 从快照派生。
+> 当前没有 `/api/v1/admin/settings` 写接口：`/admin/settings` 页面只读
+> `GET /api/v1/settings/public`。
 > Media 已实现（Phase 4-F.3，资源路径 `/api/v1/admin/media`，见 §28）。
-> 下方 Categories / Tags / Messages / Settings 仍是未实现的规划契约，
-> 实现时沿用同一约定（复数资源名），并以 docs/API.md 与代码为准。
 
-Lab：
+**已下线（retired，不是 deprecated）**：旧 Admin 内容 CRUD
 
 ```text
-GET    /api/v1/admin/labs
-GET    /api/v1/admin/labs/:id
-POST   /api/v1/admin/labs
-PATCH  /api/v1/admin/labs/:id
-DELETE /api/v1/admin/labs/:id
+/api/v1/admin/works        （全部 verb / 路由）
+/api/v1/admin/labs         （全部 verb / 路由）
+/api/v1/admin/writings     （全部 verb / 路由）
+/api/v1/admin/experiences  （全部 verb / 路由）
 ```
 
-Writing：
-
-```text
-GET    /api/v1/admin/writings
-GET    /api/v1/admin/writings/:id
-POST   /api/v1/admin/writings
-PATCH  /api/v1/admin/writings/:id
-DELETE /api/v1/admin/writings/:id
-```
-
-其他管理：
-
-```text
-GET    /api/v1/admin/experiences
-GET    /api/v1/admin/experiences/:id
-POST   /api/v1/admin/experiences
-PATCH  /api/v1/admin/experiences/:id
-DELETE /api/v1/admin/experiences/:id
-GET/POST/PATCH/DELETE /api/v1/admin/categories
-GET/POST/PATCH/DELETE /api/v1/admin/tags
-GET/POST               /api/v1/admin/media
-PATCH/DELETE           /api/v1/admin/media/:id
-GET/PATCH              /api/v1/admin/messages
-GET/PATCH              /api/v1/admin/settings
-```
+这些端点的 Controller / Service / DTO / e2e spec 已从仓库删除，路由不再注册，
+请求返回普通 404（没有 410 兼容 stub）。对应的旧 Admin 编辑页
+（`pages/admin/work|lab|writing|experience/**`）与旧前端 service / composable /
+form util 也一并删除。写入业务内容的唯一途径是外部 `ESON-Knowledge-Base`，
+本仓库不提供该写入通道。
 
 所有后台 API 必须位于：
 
@@ -1042,6 +1080,19 @@ Access Token  → 响应体返回，请求时使用 Authorization: Bearer
 Refresh Token → 仅通过 HttpOnly Cookie 传输
 ```
 
+Refresh Cookie 属性（`backend/src/common/utils/cookies.ts`）：
+
+```text
+name       refresh_token
+httpOnly   true
+sameSite   strict
+path       /api/v1/auth        （clearRefreshCookie 使用同一 path）
+secure     NODE_ENV=production 时为 true
+maxAge     JWT_REFRESH_TTL
+```
+
+Cookie 值解码失败（非法百分号编码）按「未携带 Cookie」处理并返回 401，不产生 500。
+
 禁止将 Refresh Token 存入 localStorage 或任何可被 JavaScript 读取的位置。
 
 认证流程：
@@ -1073,6 +1124,24 @@ Role Guard
    ↓
 Controller
 ```
+
+Guard 校验（`JwtAuthGuard`）：
+
+- `sub` 与 `role` claim 必须是非空字符串；缺失或类型不符直接 401（不再有 `?? 'ADMIN'` 缺省角色）
+- 以数据库为准加载用户：用户不存在、`isActive !== true` 或 `user.role !== payload.role` 时拒绝，
+  因此停用账号或变更角色后旧 access token 立即失效
+- `AdminRoleGuard` 仍要求 `request.user.role === 'ADMIN'`
+
+登录与刷新防护：
+
+- 不存在 / 已停用账号同样执行一次 dummy `argon2.verify`，对齐响应耗时，避免时序枚举账号
+- `POST /api/v1/auth/login`：5 次 / 15 分钟；`POST /api/v1/auth/refresh`：30 次 / 15 分钟
+- 生产环境拒绝 `JWT_SECRET === JWT_REFRESH_SECRET`（`readEnv()` fail-fast，错误只含键名）
+
+**登出限制（decision D-8）**：`POST /api/v1/auth/logout` 只清除 refresh Cookie。
+Access Token 是无状态 JWT，登出后仍在 TTL（默认 900 秒）内有效；仓库内**没有**
+token 撤销列表 / `tokenVersion` / 会话表（未做 Prisma 迁移）。如需「登出即失效」，
+必须先做 Schema 变更并单独评审迁移与回滚。
 
 ---
 
@@ -1188,6 +1257,11 @@ SiteSetting
 ```
 
 具体字段不在 ARCHITECTURE.md 中定义。
+
+> 上述内容表（`Work` / `Lab` / `Writing` / `Experience` 及其 translation / join 表）
+> 仍存在于 `schema.prisma` 中，作为历史迁移数据保留；Public 页面与 Public API
+> 已不再读取它们（§17）。当前仍在使用的表是 `User`、`Media`、`ContactMessage`、
+> `SiteSetting`，以及 Admin 引用选项读取的 `Category` / `Tag`。
 
 ---
 
@@ -1360,12 +1434,17 @@ PostgreSQL media 记录  ← 写库失败时补偿删除已写入的对象
 状态          Loading / Empty / Error + Retry；上传/保存/删除期间禁用按钮
 ```
 
+> **媒体库不进入 Public 内容**：Public 页面只读取 Knowledge Base 生成快照，
+> 管理员上传的媒体不会出现在任何 Public 页面（当前快照的 `gallery` 恒为空，
+> 封面地址由 Knowledge Base 直接给出）。闭环需要 Knowledge Base 支持媒体引用，
+> 尚未实现。详见 [docs/CONTENT-PIPELINE.md](CONTENT-PIPELINE.md) 的「媒体与 Public 内容」。
+
 ---
 
-## 28.2 MediaPicker（IMPLEMENTED）
+## 28.2 MediaPicker（组件保留，当前无生产调用方）
 
 ```text
-接入范围      Work / Lab / Writing 编辑器（Experience 不接入 MediaPicker）
+接入范围      原为 Work / Lab / Writing 编辑器（Experience 不接入 MediaPicker）
 Cover         单选（0..1）；可清除；清空 Cover 不影响 Gallery
 Gallery       多选（0..N）；顺序 = mediaIds 数组顺序 → 后端写 sort_order
 语义          Confirm = 整体替换选择；Cancel 不改变表单
@@ -1373,6 +1452,11 @@ Gallery       多选（0..N）；顺序 = mediaIds 数组顺序 → 后端写 so
 职责边界      Picker 不负责 upload / edit alt / delete；不直接调用任何 CMS API
 依赖          无 drag/drop 依赖（排序使用显式控件）
 ```
+
+> 旧 Admin 内容编辑页已下线（§18），因此 `MediaPickerDialog` / `MediaPickerGrid` /
+> `SelectedMediaList` 与 `useAdminMediaPicker` / `useAdminMediaOptions` 目前没有任何
+> 页面调用方，只被单元测试覆盖；它们随旧 CMS 表单一起成为历史组件。
+> 「选择结果随 CMS 保存一起提交」这条链路已不存在。
 
 ---
 
@@ -1418,7 +1502,9 @@ runtime user          node（uid=1000）
 
 删除语义（不变）：先做 DB 引用检查 → 删存储对象 → 删 DB 行；
 被 Work / Lab / Writing 引用时返回 `409 CONFLICT` + `details[0].reason = MEDIA_IN_USE`，
-存储文件与 DB 行都保持不变。
+存储文件与 DB 行都保持不变。引用计数读取的是旧 PostgreSQL 内容表
+（`work` / `lab` / `writing` 的 `coverMediaId` 与 `*Media` join 表），
+这些表已不再决定 Public 内容。
 
 安全边界（Phase 5-E 实测）：
 
@@ -1451,14 +1537,24 @@ Compressed
 Properly Sized
 ```
 
-当前实际状态（Phase 4-F.6.2）：
+当前实际状态：
 
 ```text
-Public Cover / Gallery 直接使用原始上传文件
-无 srcset / 无响应式图源生成 / 无压缩或转码 / 无 CDN
-Gallery：loading=lazy + decoding=async，按图片固有比例展示（不裁切）
-Cover（detail hero）：loading=eager + fetchpriority=high
+Public Cover / Gallery 直接使用快照给出的地址（无 srcset / 无响应式图源生成 / 无压缩或转码 / 无 CDN）
+Gallery：裸 <img> + loading=lazy（无 decoding / srcset / width-height），按图片固有比例展示（不裁切）；当前快照 gallery 恒为空
+Cover（detail hero）：裸 <img> + loading=eager + fetchpriority=high
 ```
+
+媒体地址解析（`frontend/app/utils/cover.ts` 的 `resolveMediaUrl(url, apiBase)`）：
+
+```text
+相对 /media/...                     → 按当前 API origin 解析
+绝对 URL 且 pathname 以 /media/ 开头 → 按当前 API origin 重新解析（按路径判定，与 host 无关）
+其它绝对 URL（外链图床、og-image）   → 原样返回
+```
+
+生成快照里的封面是写死的生产绝对地址（`https://esonji.cn/media/...`），
+因此需要这条按路径重写的规则，换域名 / staging 部署时不会去请求生产媒体域。
 
 图片优化管线属后续工作，当前不应被理解为已实现。
 
@@ -1504,21 +1600,39 @@ robots.txt
 
 页面必须使用语义化 HTML。
 
+Cover 与社交分享图（`frontend/app/composables/useCoverMeta.ts`）：
+
+- `app.vue` 提供站点级默认 `og:image` / `og:image:alt` / `twitter:image` / `twitter:image:alt`
+- Work / Lab / Writing 详情页通过 `useCoverMeta(cover, altFallback)` 渲染正文封面，
+  并用同一 key 覆盖 `og:image` / `twitter:image`；alt 取 `cover.alt`，为空时回退到内容标题
+- 无封面时不输出任何条目，页面回退到站点默认图，因此每页只有一个 `og:image`
+
+Admin 抓取边界：
+
+```text
+robots.txt            Disallow: /admin（同时覆盖 /admin 与 /admin/**）
+Caddy /admin /admin/* 注入响应头 X-Robots-Tag: noindex, nofollow
+```
+
 ---
 
 # 31. Structured Data
 
-未来可增加：
+已实现：
 
 ```text
 Person
-Article
-CreativeWork
-SoftwareApplication
+WebSite
+CollectionPage
+CreativeWork / Article
 BreadcrumbList
 ```
 
-V1 根据实际页面类型逐步加入。
+工具位于 `frontend/app/utils/structured-data.ts`。
+
+所有注入 `application/ld+json` 的页面必须通过 `serializeJsonLd()` 序列化
+（把 `<` 转义为 `\u003c`），不得直接对 `innerHTML` 使用 `JSON.stringify`，
+否则内容里的 `</script>` 会提前闭合内联 script。
 
 不要为了 SEO 添加没有真实意义的 Schema。
 
@@ -1558,8 +1672,7 @@ Content
 
 ```text
 CSS
-GSAP
-Lenis
+requestAnimationFrame
 ```
 
 原则：
@@ -1582,7 +1695,7 @@ paint
 
 # 34. WebGL Architecture
 
-Three.js / WebGL 只允许出现在：
+当前前端**没有**使用 Three.js / WebGL（未安装依赖，源码无引用）。若未来引入，只允许出现在：
 
 ```text
 Hero
@@ -1729,6 +1842,16 @@ Read
 Archive
 ```
 
+访客数据最小化（`ContactService.create`）：
+
+```text
+保存  name / email（trim + lowercase）/ subject / message / status / ipHash
+不存  原始 IP、User-Agent
+返回  只含 receipt（id / status / createdAt），不暴露内部字段
+```
+
+后台只允许改消息状态（`UNREAD` / `READ` / `ARCHIVED`），访客提交内容不可被改写。
+
 ---
 
 # 39. Security Architecture
@@ -1758,6 +1881,20 @@ Protect Admin Routes
 Rate Limit Sensitive APIs
 ```
 
+请求体上限（`main.ts`）：JSON 与 urlencoded 均为 `1mb`；超限返回 HTTP 413，
+`error.code = VALIDATION_ERROR`（媒体上传仍由专用过滤器返回 `FILE_UPLOAD_ERROR`）。
+
+生产 fail-fast（`backend/src/config/env.ts`，错误只输出键名，不含任何值）：
+
+```text
+JWT_SECRET / JWT_REFRESH_SECRET / CONTACT_IP_SALT   必须提供且不得等于 dev 占位值
+JWT_SECRET === JWT_REFRESH_SECRET                   拒绝启动
+CORS_ORIGIN                                          禁止通配符 "*"
+MEDIA_PUBLIC_BASE_URL（以及 local 驱动下的 MEDIA_LOCAL_ROOT）
+PORT / JWT_ACCESS_TTL / JWT_REFRESH_TTL              必须为正整数
+LOG_LEVEL                                            必须是 pino 合法级别
+```
+
 ---
 
 # 40. Environment Configuration
@@ -1778,6 +1915,8 @@ Rate Limit Sensitive APIs
 DATABASE_URL=
 JWT_SECRET=
 JWT_REFRESH_SECRET=
+CONTACT_IP_SALT=
+LOG_LEVEL=
 STORAGE_ENDPOINT=
 STORAGE_ACCESS_KEY=
 STORAGE_SECRET_KEY=
@@ -1834,6 +1973,8 @@ Git
 本地 PostgreSQL 通过 Docker Compose 运行（**当前唯一必需的基础设施服务，已实际运行验证**）。
 compose 中另有 MinIO 服务定义，但**当前未运行、应用也未接入**（对象存储属 deferred）；
 本地媒体默认写入后端文件系统的 `backend/.data`。
+本地 compose 的端口只绑定回环地址（PostgreSQL `127.0.0.1:5432`、
+MinIO `127.0.0.1:9000` / `127.0.0.1:9001`），backend 服务也不再 `depends_on: minio`。
 
 开发环境：
 
@@ -1983,7 +2124,12 @@ Referrer-Policy            strict-origin-when-cross-origin
 Permissions-Policy         camera=(), microphone=(), geolocation=(), payment=(), usb=()
 X-Frame-Options            SAMEORIGIN
 Server                     移除（不暴露 Caddy 版本）
+X-Robots-Tag               noindex, nofollow（仅 /admin 与 /admin/*，不改变路由转发）
 ```
+
+`/admin/**` 是 CSR shell，页面内的 `useSeoMeta({ robots: 'noindex' })` 只在客户端执行，
+因此由代理注入响应头，保证 HTML 响应本身即带 noindex；`robots.txt` 同时
+`Disallow: /admin`（覆盖 `/admin` 与子路径）。
 
 **CSP 暂未启用（deferred）**：Nuxt SSR 需要内联 hydration payload 与内联样式，
 未经验证的严格 CSP 会直接破坏站点与视觉效果；引入 CSP 必须先做 nonce/hash 方案与全站回归。
@@ -2053,7 +2199,34 @@ Production
 
 # 46. Logging
 
-Backend 必须具备结构化日志。
+Backend 使用 pino 结构化日志（`backend/src/common/logging/pino-logger.service.ts`，
+通过 `app.useLogger(...)` 接管 Nest Logger），生产输出 JSON。
+
+日志级别由 `LOG_LEVEL` 控制（`fatal|error|warn|info|debug|trace|silent`，生产默认 `info`，
+非生产默认 `debug`；非法值启动即失败）。
+
+请求日志（`main.ts` 中间件）在响应结束时记录：
+
+```text
+event = http.request
+requestId（复用合法的 x-request-id，否则随机 UUID；并回写 x-request-id 响应头）
+method
+path
+status
+durationMs
+userId（已认证请求）
+```
+
+不记录 query、header 与 body，因此 token / cookie / 密码不会进入日志。
+
+`requestId` 只在入站 `x-request-id` 匹配 `/^[A-Za-z0-9._-]{1,100}$/` 时复用，否则使用 `randomUUID()`。
+
+脱敏（pino `redact`，censor 为 `[REDACTED]`）覆盖
+`password`、`passwordHash`、`token`、`accessToken`、`refreshToken`、`secret`、
+`authorization`、`cookie`，以及对应的 `*.` 与 `headers.` 变体。
+
+认证事件由 AuthService 记录（登录成功 / 登录失败 / 刷新成功 / 刷新失败），只记录事件与 userId。
+登出不写日志（`AuthController.logout` 只清除 refresh Cookie）。
 
 至少记录：
 
@@ -2063,8 +2236,10 @@ Response Status
 Error
 Duration
 Authentication Event
-Important Admin Actions
 ```
+
+> **没有 Admin 内容写操作审计日志**：旧 Admin 内容 CRUD 已下线（§18），
+> Admin 对 Knowledge Base 快照只有只读访问，因此不存在可审计的写入事件。
 
 禁止记录：
 
@@ -2088,10 +2263,32 @@ Backend 使用统一 Exception Filter。
 403 Forbidden
 404 Not Found
 409 Conflict
+413 Payload Too Large
+415 Unsupported Media Type
 422 Unprocessable Entity
 429 Too Many Requests
 500 Internal Server Error
+503 Service Unavailable
 ```
+
+状态到稳定错误码的映射（`all-exceptions.filter.ts`）：
+
+```text
+400 / 413 / 415 / 422 → VALIDATION_ERROR
+401                    → UNAUTHORIZED
+403                    → FORBIDDEN
+404                    → NOT_FOUND
+409                    → CONFLICT
+429                    → RATE_LIMITED
+503                    → SERVICE_UNAVAILABLE
+其它                    → INTERNAL_ERROR
+Prisma P2002 / P2003   → 409 CONFLICT
+Prisma P2025           → 404 NOT_FOUND
+```
+
+健康检查：数据库不可达时返回 HTTP 503 + `success: false` +
+`error.code = SERVICE_UNAVAILABLE` + `details: [{ dependency: 'database', status: 'down' }]`，
+不伪造 `success: true`，也不泄露连接串或凭据。
 
 Frontend 根据：
 
@@ -2117,9 +2314,10 @@ E2E
 Frontend：
 
 ```text
-Vitest
-Playwright
+Vitest（frontend/tests/unit）
 ```
+
+当前没有跨端 / 浏览器 E2E 用例（Playwright 只作为 Vitest 的传递依赖存在）。
 
 Backend：
 
@@ -2172,16 +2370,19 @@ Login
  ↓
 Dashboard
  ↓
-Create Work
+Content Source（只读 Knowledge Base 快照）
  ↓
-Edit Work
+Media Library（上传 / alt / 删除）
  ↓
-Publish
+Messages（改状态）
  ↓
 Public Website
  ↓
-Verify Content
+Verify Content（内容版本一致）
 ```
+
+> Admin 不存在「Create / Edit / Publish 内容」流程：内容变更只能发生在外部
+> `ESON-Knowledge-Base`，再通过生成快照发布（见 docs/CONTENT-PIPELINE.md）。
 
 ## Contact
 
@@ -2800,7 +3001,7 @@ Eson_web V1 最终架构：
               ┌───────────┴───────────┐
               │                       │
            Public                    Admin
-           Website                   CMS
+           Website                 （只读内容源）
               │                       │
               └───────────┬───────────┘
                           │
@@ -2818,18 +3019,21 @@ Eson_web V1 最终架构：
              │            │            │
             Auth        Content       Media
              │            │            │
-             │      ┌─────┼─────┐      │
-             │      │     │     │      │
-             │     Work  Lab Writing   │
-             │      │     │     │      │
-             └──────┴─────┴─────┴──────┘
+             │     Knowledge Base      │
+             │      生成快照（只读）    │
+             │            │            │
+             └────────────┼────────────┘
                           │
                         Prisma
                           │
                      PostgreSQL
+                     （运维数据）
                           │
                     Object Storage
 ```
+
+> 业务内容来自外部 `ESON-Knowledge-Base` 生成的快照（Public 与 Admin 读取同一版本）；
+> PostgreSQL 只保留运维数据（用户、联系消息、媒体元数据、旧内容表的历史行）。
 
 ---
 

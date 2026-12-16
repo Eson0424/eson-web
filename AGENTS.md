@@ -6,12 +6,13 @@
 ## 1. 项目事实
 
 - 仓库是 pnpm workspace monorepo，固定包管理器为 `pnpm@12.4.1`，Node.js 要求 `>=20`。
-- `frontend/` 使用 Nuxt 4、Vue 3、TypeScript、Pinia、`@nuxtjs/i18n`、Tailwind CSS、GSAP、Lenis。
+- `frontend/` 使用 Nuxt 4、Vue 3、TypeScript、Pinia、`@nuxtjs/i18n`、Tailwind CSS；动效为 CSS + requestAnimationFrame（未使用 GSAP / Lenis / Three.js）。
 - `backend/` 使用 NestJS 12、TypeScript、Prisma 7、PostgreSQL，并包含 JWT、class-validator、Helmet、Pino 和媒体存储抽象。
 - Public 站点以 SSR 为主；`/admin/**` 为 CSR，避免 access token 进入 SSR HTML。
 - Public API 位于 `/api/v1`，Admin API 位于 `/api/v1/admin/*`；成功与错误响应使用统一 envelope。
 - Public 业务内容由外部 `ESON-Knowledge-Base` 生成到 `frontend/app/data/content.generated.ts`；Public 页面、sitemap 与结构化数据读取该快照，不再把数据库内容 API 当作第二事实源。
-- Admin 统一内容源位于 `/admin/content-source`，通过受 JWT + ADMIN 保护的后端接口读取同一版本的管理快照；当前没有安全的 Knowledge Base 写入通道，因此不得把旧 PostgreSQL CMS 编辑页描述为权威内容编辑能力。
+- Admin 统一内容源位于 `/admin/content-source`，通过受 JWT + ADMIN 保护的后端接口读取同一版本的管理快照；当前没有安全的 Knowledge Base 写入通道，因此 Admin 不具备内容写入能力。旧 PostgreSQL CMS 端点（`/api/v1/admin/works|labs|writings|experiences`）与旧 Admin 编辑页已下线，不得在文档或汇报中描述为现有能力。
+- 媒体库（`/admin/media`）不进入 Public 内容：Public 只读取生成快照，媒体闭环需要外部 Knowledge Base 支持媒体引用，尚未实现。
 - 内容是 `zh-CN` / `en-US` 双语，默认 `zh-CN`，i18n strategy 为 `no_prefix`，缺失翻译回退 `zh-CN`。
 - Admin 使用 JWT：Access Token 走 `Authorization: Bearer`，Refresh Token 仅走 HttpOnly Cookie；V1 仅 `ADMIN` 可访问 Admin API。
 - 媒体当前使用本地文件系统存储抽象；S3 / MinIO 运行时接入尚未实现，不得在文档或汇报中描述为已完成。

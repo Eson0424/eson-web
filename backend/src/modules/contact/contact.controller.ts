@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Ip, Post, Headers } from '@nestjs/common'
+import { Body, Controller, HttpCode, HttpStatus, Ip, Post } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { ContactService } from './contact.service.js'
@@ -17,8 +17,7 @@ export class ContactController {
   create(
     @Body() dto: CreateContactMessageDto,
     @Ip() ip: string,
-    @Headers('user-agent') userAgent?: string,
   ) {
-    return this.contact.create(dto, ip, userAgent)
+    return this.contact.create(dto, ip)
   }
 }

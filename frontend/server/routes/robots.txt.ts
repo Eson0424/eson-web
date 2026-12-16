@@ -18,7 +18,7 @@ export default defineEventHandler((event) => {
   return [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /admin/',
+    'Disallow: /admin',
     'Disallow: /design-system',
     'Disallow: /api/',
     '',

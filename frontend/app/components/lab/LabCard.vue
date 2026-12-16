@@ -7,7 +7,7 @@ const { item, index } = defineProps<{
   index: number
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const STICKER_VARIANTS = [
   { className: 'bg-aurora-teal text-void', rotate: '3deg' },
@@ -20,7 +20,9 @@ const stickerVariant = computed(() => STICKER_VARIANTS[index % STICKER_VARIANTS.
 const stickerStyle = computed<CSSProperties>(
   () => ({ '--sticker-rotate': stickerVariant.value.rotate }) as CSSProperties,
 )
-const statusLabel = computed(() => t(`lab.status.${item.status}`))
+const statusKey = computed(() => `lab.status.${item.status}`)
+/** 未映射的状态不能把原始枚举漏到页面上：回退到通用文案。 */
+const statusLabel = computed(() => (te(statusKey.value) ? t(statusKey.value) : t('lab.status.unknown')))
 </script>
 
 <template>

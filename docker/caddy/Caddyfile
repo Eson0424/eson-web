@@ -53,6 +53,11 @@
 		-Server
 	}
 
+	# Admin 是 CSR shell，页面内的 noindex 只在客户端执行；由代理统一注入响应头，
+	# 保证 /admin 与 /admin/** 的 HTML 响应本身即带 noindex（不改变路由转发）。
+	@admin path /admin /admin/*
+	header @admin X-Robots-Tag "noindex, nofollow"
+
 	# API：必须优先于 frontend fallback 匹配
 	handle /api/* {
 		reverse_proxy backend:3001

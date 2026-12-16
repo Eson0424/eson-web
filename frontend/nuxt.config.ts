@@ -26,14 +26,27 @@ export default defineNuxtConfig({
     /**
      * 站点图标与 Web App manifest。
      * 资源都在 frontend/public 下，由 Nitro 直接静态托管（不依赖第三方图片服务）。
+     *
+     * 字体同样自托管（code review R-14）：字体文件位于 frontend/public/fonts，
+     * 由 app/assets/css/fonts.css 的本地 @font-face 声明，不再引用第三方
+     * Google Fonts 外链（大陆访问环境易被阻断或高延迟）。
+     * 这里只 preload 首屏最关键的 2 个字体文件（中文正文 + 公共站点拉丁正文）。
      */
     head: {
       link: [
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: 'anonymous' },
         {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap',
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: '/fonts/noto-sans-sc-sc-wght.woff2',
+          crossorigin: '',
+        },
+        {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: '/fonts/inter-latin-wght.woff2',
+          crossorigin: '',
         },
         // ICO 内含 16 / 32 / 48 三个尺寸
         { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },

@@ -309,7 +309,8 @@
       "prototype": "原型",
       "ongoing": "进行中",
       "research": "研究中",
-      "paused": "已暂停"
+      "paused": "已暂停",
+      "unknown": "未知状态"
     }
   },
   "writing": {

@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Self-hosted web fonts (R-14): no third-party font CDN. */
+@import './fonts.css';
+
 /* ESON Penpot implementation (Admin + legacy compatibility). */
 @import './tokens.css';
 @import './base.css';

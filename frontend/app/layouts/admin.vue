@@ -66,6 +66,7 @@ onScopeDispose(() => {
       <div
         v-if="isNavOpen"
         ref="navRoot"
+        :aria-label="t('admin.nav.label')"
         aria-modal="true"
         class="fixed inset-0 z-[var(--z-overlay)] flex bg-black/70 backdrop-blur-sm desktop:hidden"
         role="dialog"

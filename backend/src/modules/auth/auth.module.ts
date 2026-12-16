@@ -10,6 +10,7 @@ import { AdminRoleGuard, JwtAuthGuard } from './jwt-auth.guard.js'
   imports: [JwtModule.register({ secret: readEnv().jwtSecret }), UsersModule],
   controllers: [AuthController],
   providers: [AuthService, JwtAuthGuard, AdminRoleGuard],
-  exports: [JwtAuthGuard, AdminRoleGuard, JwtModule],
+  // JwtAuthGuard 依赖 UsersService：消费方模块实例化 guard 时必须能解析到它。
+  exports: [JwtAuthGuard, AdminRoleGuard, JwtModule, UsersModule],
 })
 export class AuthModule {}

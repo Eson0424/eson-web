@@ -1,6 +1,6 @@
-import { Controller, Get, Res } from '@nestjs/common'
+import { Controller, Get } from '@nestjs/common'
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
-import type { Response } from 'express'
+import { AppError, ERROR_CODES } from '../common/errors/app-error.js'
 import { PrismaService } from '../prisma/prisma.service.js'
 
 @ApiTags('health')
@@ -11,20 +11,22 @@ export class HealthController {
   @Get()
   @ApiOperation({ summary: 'Service health check（含数据库连通性）' })
   @ApiOkResponse({ description: 'Service and database are reachable' })
-  async check(@Res({ passthrough: true }) response: Response) {
+  async check() {
     const database = await this.prisma.checkConnection()
 
     if (!database.ok) {
-      // 明确 unhealthy，不伪造 healthy（Phase 3 §15）
-      response.status(503)
+      // 失败走统一错误 envelope：HTTP 503 + success:false + 稳定错误码，不伪造 success:true
+      throw new AppError(ERROR_CODES.SERVICE_UNAVAILABLE, 'Service unavailable', 503, [
+        { dependency: 'database', status: 'down' },
+      ])
     }
 
     return {
       success: true,
       data: {
-        status: database.ok ? 'ok' : 'degraded',
+        status: 'ok',
         process: 'up',
-        database: database.ok ? 'up' : 'down',
+        database: 'up',
         timestamp: new Date().toISOString(),
       },
       meta: null,

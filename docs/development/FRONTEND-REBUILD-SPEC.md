@@ -33,9 +33,9 @@
 
 | 保留对象 | 原因 |
 |---|---|
-| `app/pages/admin/**`（20 个路由文件） | 唯一的内容管理入口，设计稿未覆盖 |
-| `app/components/admin/**`（23 个组件） | Admin 功能实现 |
-| `app/composables/useAdmin*.ts` | Admin 数据与表单逻辑 |
+| `app/pages/admin/**`（8 个路由文件） | Admin 后台入口（内容源只读 + 媒体 / 消息运维），设计稿未覆盖 |
+| `app/components/admin/**`（18 个组件） | Admin 功能实现 |
+| `app/composables/useAdmin*.ts` | Admin 数据加载与交互逻辑 |
 | `app/services/**` | Admin API 访问与 envelope 解包 |
 | `app/stores/auth.ts`、`app/middleware/**` | JWT 内存态、路由守卫与 CSR 边界 |
 | `app/layouts/admin.vue` | Admin 布局 |
@@ -48,6 +48,10 @@
 | `package.json` / `pnpm-lock.yaml` | 不因 UI 重构新增重型依赖 |
 
 **执行前必须获得用户对以上边界的确认；未经确认不得删除 Admin 或基础设施代码。**
+
+> 计数以旧 CMS 下线后的现状为准：旧 Admin 内容编辑页
+> （`pages/admin/work|lab|writing|experience/**`，12 个文件）与其组件、composable、
+> service、form util 已删除，详见 docs/ARCHITECTURE.md §18。
 
 ## 2. 设计基线
 
@@ -113,7 +117,7 @@
 
 | 路由 | 页面 | 现有内容能力 | 建议 |
 |---|---|---|---|
-| `/work/[slug]` | 作品详情 | 8 个 case study 章节 + gallery + 外链 | 用深色长文版式延展：章节编号、hairline、终端式状态块 |
+| `/work/[slug]` | 作品详情 | 8 个 case study 章节 + 封面 + gallery + 外链 | 用深色长文版式延展：章节编号、hairline、终端式状态块 |
 | `/lab/[slug]` | 实验详情 | 状态、年份、技术栈、正文 | 复用 Lab 卡片语言，增加详情头图与正文区 |
 | `/writing` | 文章列表 | 5 篇（正文待撰写） | 深色档案列表；正文未完成前不做首页主推 |
 | `/writing/[slug]` | 文章详情 | 段落/标题/列表/引用/代码块 | 深色 prose 版式 + 代码高亮容器 |
@@ -136,9 +140,13 @@
 
 ### 3.4 Admin 页面（设计稿完全未覆盖）
 
-以下 20 个路由保持现有实现，不在本次改版范围；仅当用户另有要求时才做视觉对齐：
+以下路由保持现有实现，不在本次改版范围；仅当用户另有要求时才做视觉对齐：
 
-`/admin/login`、`/admin`、`/admin/work`（index/new/edit）、`/admin/lab`（index/new/edit）、`/admin/writing`（index/new/edit）、`/admin/experience`（index/new/edit）、`/admin/categories`、`/admin/tags`、`/admin/media`、`/admin/messages`、`/admin/settings`、`/admin/content-source`。
+`/admin/login`、`/admin`、`/admin/content-source`、`/admin/categories`（占位页）、
+`/admin/tags`（占位页）、`/admin/media`、`/admin/messages`、`/admin/settings`（只读）。
+
+> 旧 `/admin/work`、`/admin/lab`、`/admin/writing`、`/admin/experience`
+> （含 `new` / `[id]/edit`）已随旧 CMS 管线下线删除，不再存在。
 
 ## 4. 技术架构
 
@@ -190,6 +198,10 @@ frontend/app/
 
 - 每个页面保留 `useSeoMeta` / `useHead`：title、description、canonical、OG、Twitter。
 - 首页保留 Website + Person JSON-LD；列表页保留 CollectionPage；详情页保留对应 schema。
+- 所有 `application/ld+json` 必须经 `serializeJsonLd()`（`app/utils/structured-data.ts`）序列化，
+  不得对 `innerHTML` 直接使用 `JSON.stringify`。
+- 详情页封面与 OG 图统一走 `useCoverMeta()`（`app/composables/useCoverMeta.ts`）：
+  有封面时覆盖站点默认 `og:image` / `twitter:image` 及其 alt，无封面时回退默认图。
 - sitemap / robots 继续由 Nitro 路由生成，新路由必须纳入 sitemap。
 - 主题色改为 `#0B0D12`；字体加载加入 `Inter` 并保留 `preconnect`。
 
@@ -218,7 +230,9 @@ frontend/app/
 
 ## 7. 内容映射规则
 
-**唯一事实源：** `frontend/app/data/content.generated.ts`（以及对应 `content.generated.json`）。
+**唯一事实源：** `frontend/app/data/content.generated.ts`（内容快照）。
+同目录的 `content.generated.json` 只是生成元数据（`contentVersion` / `schemaVersion` / 计数），
+不含业务内容。两者都是生成文件，禁止手改。
 
 | 设计稿位置 | 数据来源 | 规则 |
 |---|---|---|
@@ -238,6 +252,10 @@ frontend/app/
 - Writing 正文未完成前不进入首页主推与主导航。
 - 所有状态必须同时有文字与图形，不能只靠颜色。
 - 新增统计口径必须能由快照推导；推导逻辑写成纯函数并配单测。
+- 封面地址由快照给出（写死的生产绝对 URL），必须经 `resolveMediaUrl(url, apiBase)`
+  按当前 API origin 解析；`gallery` 当前恒为空，布局需按「可能没有图片」设计。
+- 媒体库（`/admin/media`）不进入 Public 内容：新上传的媒体不会出现在任何 Public 页面
+  （见 docs/CONTENT-PIPELINE.md 的「媒体与 Public 内容」）。
 
 ## 8. 动效规范
 

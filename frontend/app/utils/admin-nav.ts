@@ -3,14 +3,11 @@ export interface AdminNavItem {
   key: string
   to: string
   icon: string
-  countKey?: 'writings' | 'projects' | 'media' | 'messages' | 'labs'
+  countKey?: 'media' | 'messages'
 }
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'dashboard', to: '/admin', icon: 'dashboard' },
-  { key: 'writing', to: '/admin/writing', icon: 'article', countKey: 'writings' },
-  { key: 'work', to: '/admin/work', icon: 'project', countKey: 'projects' },
-  { key: 'lab', to: '/admin/lab', icon: 'lab', countKey: 'labs' },
   { key: 'media', to: '/admin/media', icon: 'media', countKey: 'media' },
   { key: 'messages', to: '/admin/messages', icon: 'inbox', countKey: 'messages' },
   { key: 'contentSource', to: '/admin/content-source', icon: 'logo' },
@@ -19,7 +16,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
 export const ADMIN_NAV_GROUPS = [
   { key: 'overview', items: ['dashboard'] },
-  { key: 'content', items: ['writing', 'work', 'lab', 'media'] },
+  { key: 'content', items: ['media'] },
   { key: 'operations', items: ['messages', 'contentSource'] },
   { key: 'system', items: ['settings'] },
 ] as const
@@ -36,7 +33,7 @@ export function isAdminNavItemActive(currentPath: string, item: AdminNavItem): b
 }
 
 export interface AdminBreadcrumb {
-  labelKey: 'admin.nav.dashboard' | 'admin.nav.writing' | 'admin.nav.work' | 'admin.nav.lab' | 'admin.nav.media' | 'admin.nav.messages' | 'admin.nav.contentSource' | 'admin.nav.settings' | 'admin.header.new' | 'admin.header.edit'
+  labelKey: 'admin.nav.dashboard' | 'admin.nav.media' | 'admin.nav.messages' | 'admin.nav.contentSource' | 'admin.nav.settings' | 'admin.header.new' | 'admin.header.edit'
   to?: string
 }
 

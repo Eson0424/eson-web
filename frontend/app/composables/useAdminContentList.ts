@@ -3,6 +3,86 @@ import type {
   AdminContentResource,
 } from '~/services/admin-content.service'
 
+/** `withFreshToken` 只需要 access token 与 restore 能力（真实实现是 useAuthStore） */
+export interface AdminTokenSource {
+  accessToken: string | null
+  restore: () => Promise<boolean>
+}
+
+/**
+ * 并发 401 只触发一次 refresh：按 auth store 实例缓存进行中的 restore Promise，
+ * 多个同时 401 的请求共享同一个结果（WeakMap 避免 SSR 跨请求共享）。
+ */
+const pendingRestores = new WeakMap<AdminTokenSource, Promise<boolean>>()
+
+function isUnauthorized(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+
+  const candidate = error as {
+    statusCode?: number
+    status?: number
+    response?: { status?: number }
+  }
+
+  return (candidate.statusCode ?? candidate.status ?? candidate.response?.status) === 401
+}
+
+function restoreOnce(auth: AdminTokenSource): Promise<boolean> {
+  const pending = pendingRestores.get(auth)
+
+  if (pending) {
+    return pending
+  }
+
+  const promise = Promise.resolve()
+    .then(() => auth.restore())
+    // restore 自身抛错等同于刷新失败：保持原始 401 抛给调用方。
+    .catch(() => false)
+    .finally(() => {
+      pendingRestores.delete(auth)
+    })
+
+  pendingRestores.set(auth, promise)
+
+  return promise
+}
+
+/**
+ * Admin 请求的共享 401 处理（对齐 useAdminStats / useAdminKnowledgeContent）：
+ * 首次请求 401 → `auth.restore()` 换新 access token → 成功则原样重放一次；
+ * restore 失败或重放仍 401 时抛出原始错误，由页面进入正常错误态。
+ */
+export async function withFreshToken<T>(
+  auth: AdminTokenSource,
+  request: (token: string) => Promise<T>,
+): Promise<T> {
+  const token = auth.accessToken
+
+  if (!token) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  }
+
+  try {
+    return await request(token)
+  } catch (requestError) {
+    if (!isUnauthorized(requestError)) {
+      throw requestError
+    }
+
+    const restored = await restoreOnce(auth)
+    const freshToken = auth.accessToken
+
+    if (!restored || !freshToken) {
+      throw requestError
+    }
+
+    // 只重放一次：再次 401 直接抛给调用方，不会触发第二轮刷新。
+    return await request(freshToken)
+  }
+}
+
 /**
  * Admin 内容列表的共享逻辑（Work / Lab 共用）。
  * 使用后端分页 API（不做前端伪分页）：
@@ -44,22 +124,17 @@ export function useAdminContentList<TDetail, TListItem>(options: {
 
   const { data, status, error, refresh } = useAsyncData(
     options.key,
-    async () => {
-      const token = auth.accessToken
-
-      if (!token) {
-        throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-      }
-
-      return await service.list(token, {
-        page: query.page,
-        pageSize: query.pageSize,
-        ...(useStatusFilter && query.status ? { status: query.status } : {}),
-        ...(useFeaturedFilter && query.featured ? { featured: query.featured } : {}),
-        ...(query.search.trim() ? { search: query.search.trim() } : {}),
-        ...(sendSort ? { sort: query.sort, order: query.order } : {}),
-      })
-    },
+    async () =>
+      await withFreshToken(auth, (token) =>
+        service.list(token, {
+          page: query.page,
+          pageSize: query.pageSize,
+          ...(useStatusFilter && query.status ? { status: query.status } : {}),
+          ...(useFeaturedFilter && query.featured ? { featured: query.featured } : {}),
+          ...(query.search.trim() ? { search: query.search.trim() } : {}),
+          ...(sendSort ? { sort: query.sort, order: query.order } : {}),
+        }),
+      ),
     { watch: [() => ({ ...query })] },
   )
 
@@ -67,67 +142,51 @@ export function useAdminContentList<TDetail, TListItem>(options: {
   const meta = computed<AdminContentListMeta | null>(() => data.value?.meta ?? null)
 
   async function removeItem(id: string) {
-    const token = auth.accessToken
+    const remove = service.remove
 
-    if (!token) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-    }
-
-    if (!service.remove) {
+    if (!remove) {
       throw createError({ statusCode: 405, statusMessage: 'This resource does not support deletion' })
     }
 
-    await service.remove(token, id)
+    await withFreshToken(auth, (token) => remove(token, id))
     await refresh()
   }
 
   async function updateItem(id: string, payload: Record<string, unknown>) {
-    const token = auth.accessToken
+    const update = service.update
 
-    if (!token) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-    }
-
-    if (!service.update) {
+    if (!update) {
       throw createError({ statusCode: 405, statusMessage: 'This resource does not support updates' })
     }
 
-    const updated = await service.update(token, id, payload)
+    const updated = await withFreshToken(auth, (token) => update(token, id, payload))
     await refresh()
     return updated
   }
 
   async function removeItems(ids: string[]) {
-    const token = auth.accessToken
+    const remove = service.remove
 
-    if (!token) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-    }
-
-    if (!service.remove) {
+    if (!remove) {
       throw createError({ statusCode: 405, statusMessage: 'This resource does not support deletion' })
     }
 
     for (const id of ids) {
-      await service.remove(token, id)
+      await withFreshToken(auth, (token) => remove(token, id))
     }
 
     await refresh()
   }
 
   async function updateItems(ids: string[], payload: Record<string, unknown>) {
-    const token = auth.accessToken
+    const update = service.update
 
-    if (!token) {
-      throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-    }
-
-    if (!service.update) {
+    if (!update) {
       throw createError({ statusCode: 405, statusMessage: 'This resource does not support updates' })
     }
 
     for (const id of ids) {
-      await service.update(token, id, payload)
+      await withFreshToken(auth, (token) => update(token, id, payload))
     }
 
     await refresh()

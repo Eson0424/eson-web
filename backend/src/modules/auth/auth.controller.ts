@@ -46,6 +46,7 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 900_000 } })
   @ApiOperation({ summary: 'Refresh access token using the HttpOnly cookie' })
   async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const tokens = await this.auth.refresh(readCookie(request, 'refresh_token'))

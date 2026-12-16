@@ -19,9 +19,9 @@ ESON Knowledge Base
 
 Public 的 Work、Lab、Writing、Experience、About、Home 和 Contact 只读取 `published + public`。Public API 与网页使用同一生成版本，不再查询 PostgreSQL 内容表。
 
-Admin 通过 `GET /api/v1/admin/knowledge-content/*` 读取完整管理快照，包括真实 `draft / published / archived` 和 `public / internal / restricted` 状态。当前没有安全的 Knowledge Base 写入通道，因此 Admin 是只读入口；旧 Work / Lab / Writing / Experience 管理路由会跳转到统一内容源页面。
+Admin 通过 `GET /api/v1/admin/knowledge-content/*` 读取完整管理快照，包括真实 `draft / published / archived` 和 `public / internal / restricted` 状态。当前没有安全的 Knowledge Base 写入通道，因此 Admin 是只读入口；旧 Work / Lab / Writing / Experience 管理端点与编辑页已下线（返回 404）。
 
-PostgreSQL 内容表、旧 Admin API 和上传媒体仍作为迁移历史与运维数据保留，不再决定 Public 内容。
+PostgreSQL 内容表与上传媒体仍作为迁移历史与运维数据保留，不再决定 Public 内容。
 
 当前基线（2026-11-16）：
 
@@ -55,6 +55,21 @@ pnpm build
 - PostgreSQL 内容表：历史迁移数据，不是权威来源。
 
 Admin 与网站分别通过 `GET /api/v1/admin/knowledge-content/meta` 和 `GET /content-version.json` 暴露版本，Admin 页面会显示两者是否一致。
+
+## 媒体与 Public 内容
+
+媒体库（`/admin/media`、上传接口、MediaPicker）属于旧 CMS 管线：管理员上传的媒体**不会**进入 Knowledge Base 生成快照，
+因此不会出现在 Public 页面。当前 Public 快照的封面地址由 Knowledge Base 直接给出（`gallery` 恒为空），
+`resolveMediaUrl` 在运行时把落在自有 `/media/` 下的地址按当前 API origin 解析，
+所以换域名 / staging 部署不会去请求生产媒体域。
+
+要让媒体库真正影响 Public，需要 Knowledge Base 支持媒体引用（media key / 相对路径）并由生成流程校验，
+或提供受控的「媒体清单导出 → Knowledge Base → 构建」流程。在此之前，不得把媒体库描述为 Public 内容来源。
+
+## 已知未做
+
+- 生成快照（约 107KB 双语）仍由根布局与页头页脚通过 `useGeneratedContent()` 引入，所有路由（含 `/admin/**`）都会打入客户端包。
+  按 locale 拆分或把品牌常量抽成轻量静态模块需要生成器配合，而生成文件禁止手工编辑，因此本轮未处理。
 
 ## 失败保护
 

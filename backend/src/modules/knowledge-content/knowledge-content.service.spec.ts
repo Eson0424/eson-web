@@ -71,4 +71,33 @@ describe('KnowledgeContentService', () => {
   it('rejects unknown content kinds', () => {
     expect(() => service.getAdminItem('unknown', 'id')).toThrowError(AppError)
   })
+
+  it('filters public projects by ASCII category and tag slugs in both locales', async () => {
+    const zh = await service.publicList('project', query({ category: 'platform' }), 'zh-CN')
+    const en = await service.publicList('project', query({ category: 'platform' }), 'en-US')
+    const tagged = await service.publicList('project', query({ tag: 'nuxt' }), 'zh-CN')
+
+    expect(zh.meta.total).toBe(1)
+    expect((zh.data[0] as { slug: string }).slug).toBe('eson-web')
+    expect(en.meta.total).toBe(1)
+    expect((en.data[0] as { slug: string }).slug).toBe('eson-web')
+    expect(tagged.meta.total).toBe(1)
+    expect((tagged.data[0] as { slug: string }).slug).toBe('eson-web')
+  })
+
+  it('derives public taxonomy slugs from the same snapshot as public content', () => {
+    const zhCategories = service.publicCategories('zh-CN')
+    const enCategories = service.publicCategories('en-US')
+    const zhTags = service.publicTags('zh-CN')
+
+    expect(zhCategories).toContainEqual(
+      expect.objectContaining({ slug: 'platform', name: '平台', locale: 'zh-CN' }),
+    )
+    expect(enCategories).toContainEqual(
+      expect.objectContaining({ slug: 'platform', name: 'Platform', locale: 'en-US' }),
+    )
+    expect(zhTags).toContainEqual(
+      expect.objectContaining({ slug: 'nuxt', name: 'Nuxt', locale: 'zh-CN' }),
+    )
+  })
 })

@@ -170,6 +170,47 @@ describe('useAdminMessages status changes', () => {
     expect(inbox.updateErrorKey.value).toBeNull()
   })
 
+  it('reloads the list when the updated message no longer matches the active filter', async () => {
+    service.list
+      .mockResolvedValueOnce(page([message()]))
+      .mockResolvedValueOnce(page([], 0, 0))
+    service.updateStatus.mockResolvedValue(message({ status: 'READ' }))
+
+    const inbox = useAdminMessages()
+
+    inbox.setFilter('UNREAD')
+    await asyncData.run()
+    flushWatchers()
+
+    await expect(inbox.setStatus('READ')).resolves.toBe(true)
+
+    // 筛选 UNREAD 时改成 READ：条目必须离开列表，不能只做局部替换。
+    expect(service.list).toHaveBeenCalledTimes(2)
+    expect(service.list).toHaveBeenLastCalledWith('test-token', {
+      page: 1,
+      pageSize: MESSAGE_PAGE_SIZE,
+      status: 'UNREAD',
+    })
+    expect(inbox.items.value).toEqual([])
+    expect(inbox.updateErrorKey.value).toBeNull()
+  })
+
+  it('keeps the in-place replacement when the updated message still matches the filter', async () => {
+    service.list.mockResolvedValue(page([message({ status: 'READ' })]))
+    service.updateStatus.mockResolvedValue(message({ status: 'READ', subject: 'Updated' }))
+
+    const inbox = useAdminMessages()
+
+    inbox.setFilter('READ')
+    await asyncData.run()
+    flushWatchers()
+
+    await expect(inbox.setStatus('READ')).resolves.toBe(true)
+
+    expect(service.list).toHaveBeenCalledTimes(1)
+    expect(inbox.items.value[0]?.subject).toBe('Updated')
+  })
+
   it('maps a 401 to the session-expired message and keeps the item unchanged', async () => {
     service.list.mockResolvedValue(page([message()]))
     service.updateStatus.mockRejectedValue(

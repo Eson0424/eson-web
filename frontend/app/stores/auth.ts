@@ -47,26 +47,48 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 进行中的 restore Promise：并发调用方共享同一个结果，避免 `status === 'loading'`
+   * 时直接返回当前 `isAuthenticated` 而误判为未登录。
+   * 声明在 setup 闭包内 → 每个 store 实例独立（SSR 下不跨请求共享）。
+   */
+  let pendingRestore: Promise<boolean> | null = null
+
   /** 恢复会话：SSR/CSR 都通过 HttpOnly cookie 换新的 access token */
-  async function restore() {
+  async function restore(): Promise<boolean> {
+    if (pendingRestore) {
+      return await pendingRestore
+    }
+
+    // 没有进行中的 restore 但状态是 loading（例如 login 正在进行）：保持原有语义。
     if (status.value === 'loading') {
       return isAuthenticated.value
     }
 
-    status.value = 'loading'
+    const promise = (async () => {
+      status.value = 'loading'
 
-    const session = await auth.refresh()
+      const session = await auth.refresh()
 
-    if (!session) {
-      reset()
-      return false
+      if (!session) {
+        reset()
+        return false
+      }
+
+      accessToken.value = session.accessToken
+      user.value = session.user
+      status.value = 'authenticated'
+
+      return true
+    })()
+
+    pendingRestore = promise
+
+    try {
+      return await promise
+    } finally {
+      pendingRestore = null
     }
-
-    accessToken.value = session.accessToken
-    user.value = session.user
-    status.value = 'authenticated'
-
-    return true
   }
 
   /** 401 时重新确认身份（例如 access token 过期） */

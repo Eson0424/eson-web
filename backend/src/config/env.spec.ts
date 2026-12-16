@@ -166,6 +166,24 @@ describe('readEnv — production secret fail-fast', () => {
     expect(message).toContain('JWT_REFRESH_SECRET')
     expect(message).not.toContain('super-secret-value-that-must-not-appear-in-errors')
   })
+
+  it('rejects identical access and refresh secrets in production', () => {
+    setValidProductionSecrets()
+    setValidProductionMediaEnv()
+    process.env.JWT_REFRESH_SECRET = process.env.JWT_SECRET
+
+    let error: unknown
+
+    try {
+      readEnv()
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(EnvValidationError)
+    expect((error as EnvValidationError).invalidKeys).toContain('JWT_REFRESH_SECRET')
+    expect((error as Error).message).not.toContain('aaaaaaaa')
+  })
 })
 
 describe('readEnv — development / test behaviour preserved', () => {

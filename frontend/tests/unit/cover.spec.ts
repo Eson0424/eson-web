@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveMediaUrl, toCoverImage } from '~/utils/cover'
-import { toMediaRef } from '~/services/work.service'
+import { toMediaRef } from '~/utils/media-ref'
 
 // Phase 4-F.5.1：Public Cover 的数据层（API cover → 可渲染视图模型）。
 // 组件只负责把这里的结果画出来，因此边界都在这一层验证。
@@ -21,6 +21,30 @@ describe('resolveMediaUrl', () => {
   it('resolves root-relative URLs against the API origin, not the frontend origin', () => {
     expect(resolveMediaUrl('/media/seed/placeholder-1.webp', API_BASE)).toBe(
       'http://api.test:3001/media/seed/placeholder-1.webp',
+    )
+  })
+
+  it('re-points every absolute URL under the own /media/ route (path-based, host-agnostic)', () => {
+    expect(resolveMediaUrl('https://esonji.cn/media/2026/09/cover.webp', API_BASE)).toBe(
+      'http://api.test:3001/media/2026/09/cover.webp',
+    )
+    expect(resolveMediaUrl('https://esonji.cn/media/a.webp?v=2#top', API_BASE)).toBe(
+      'http://api.test:3001/media/a.webp?v=2#top',
+    )
+    expect(resolveMediaUrl('//esonji.cn/media/a.webp', API_BASE)).toBe(
+      'http://api.test:3001/media/a.webp',
+    )
+    expect(resolveMediaUrl('https://esonji.cn/media/a.webp', '')).toBe(
+      'https://esonji.cn/media/a.webp',
+    )
+  })
+
+  it('keeps absolute URLs outside the own /media/ route unchanged', () => {
+    expect(resolveMediaUrl('https://cdn.example.com/a.webp', API_BASE)).toBe(
+      'https://cdn.example.com/a.webp',
+    )
+    expect(resolveMediaUrl('https://esonji.cn/og-image.png', API_BASE)).toBe(
+      'https://esonji.cn/og-image.png',
     )
   })
 

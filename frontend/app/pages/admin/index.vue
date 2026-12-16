@@ -96,9 +96,6 @@ const today = computed(() =>
 )
 
 const quickActions = computed(() => [
-  { label: t('admin.writing.newWriting'), to: '/admin/writing/new', icon: 'article' },
-  { label: t('admin.work.newWork'), to: '/admin/work/new', icon: 'project' },
-  { label: t('admin.lab.newLab'), to: '/admin/lab/new', icon: 'lab' },
   { label: t('admin.media.uploadTitle'), to: '/admin/media', icon: 'upload' },
 ])
 

@@ -8,12 +8,10 @@ import {
 } from '../../app/utils/admin-nav'
 
 // Phase 4-A：Admin 导航与路由占位契约。
+// R-19：旧 Admin 内容 CRUD（writing / work / lab / experience）已下线，导航不再包含它们。
 
 const APPROVED_ROUTES = [
   '/admin',
-  '/admin/writing',
-  '/admin/work',
-  '/admin/lab',
   '/admin/media',
   '/admin/messages',
   '/admin/content-source',
@@ -29,6 +27,14 @@ describe('admin navigation', () => {
     expect(new Set(ADMIN_NAV_ITEMS.map((item) => item.key)).size).toBe(ADMIN_NAV_ITEMS.length)
   })
 
+  it('no longer links to the retired legacy content routes', () => {
+    const routes = ADMIN_NAV_ITEMS.map((item) => item.to)
+
+    for (const retired of ['/admin/writing', '/admin/work', '/admin/lab', '/admin/experience']) {
+      expect(routes).not.toContain(retired)
+    }
+  })
+
   it('has no placeholder routes after the admin console rollout', () => {
     expect(ADMIN_PLACEHOLDER_ROUTES).toEqual([])
   })
@@ -37,7 +43,7 @@ describe('admin navigation', () => {
     const dashboard = ADMIN_NAV_ITEMS[0]!
 
     expect(isAdminNavItemActive('/admin', dashboard)).toBe(true)
-    expect(isAdminNavItemActive('/admin/work', dashboard)).toBe(false)
+    expect(isAdminNavItemActive('/admin/media', dashboard)).toBe(false)
   })
 
   it('keeps the module entry active on nested routes', () => {
@@ -45,7 +51,7 @@ describe('admin navigation', () => {
 
     expect(isAdminNavItemActive('/admin/content-source', contentSource)).toBe(true)
     expect(isAdminNavItemActive('/admin/content-source/writing', contentSource)).toBe(true)
-    expect(isAdminNavItemActive('/admin/work', contentSource)).toBe(false)
+    expect(isAdminNavItemActive('/admin/messages', contentSource)).toBe(false)
   })
 
   it('groups every navigation item exactly once', () => {
@@ -56,11 +62,11 @@ describe('admin navigation', () => {
   })
 
   it('builds breadcrumbs for list and editor routes', () => {
-    expect(adminBreadcrumbs('/admin/writing')).toEqual([
+    expect(adminBreadcrumbs('/admin/media')).toEqual([
       { labelKey: 'admin.nav.dashboard', to: '/admin' },
-      { labelKey: 'admin.nav.writing', to: '/admin/writing' },
+      { labelKey: 'admin.nav.media', to: '/admin/media' },
     ])
-    expect(adminBreadcrumbs('/admin/work/new').at(-1)?.labelKey).toBe('admin.header.new')
-    expect(adminBreadcrumbs('/admin/work/123/edit').at(-1)?.labelKey).toBe('admin.header.edit')
+    expect(adminBreadcrumbs('/admin/messages/new').at(-1)?.labelKey).toBe('admin.header.new')
+    expect(adminBreadcrumbs('/admin/media/123/edit').at(-1)?.labelKey).toBe('admin.header.edit')
   })
 })

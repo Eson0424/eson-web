@@ -2,7 +2,7 @@
 
 个人品牌与技术作品网站（品牌：**ESON**）。
 
-当前处于 **统一内容源生产迭代**。项目已包含完整的 Public 站点、Admin CMS、认证、数据库（25 张业务表）、媒体上传与管理、Public Cover 与 Public Gallery；Public 业务内容由 `ESON-Knowledge-Base` 生成快照驱动，Admin、联系表单与既有后端能力继续保留。
+当前处于 **统一内容源生产迭代**。项目包含完整的 Public 站点、Admin（认证 / Dashboard / 统一内容源只读视图 / 媒体库 / 联系消息）、数据库（25 张业务表）、媒体上传与管理；Public 业务内容由 `ESON-Knowledge-Base` 生成快照驱动。旧 PostgreSQL 内容 CRUD 与旧 Admin 编辑页已下线（端点返回 404），Admin 不再具备内容写入能力。
 
 ---
 
@@ -39,7 +39,7 @@ Frontend 与 Backend 均包含 Public 与 Admin 两侧实现（`frontend/app/pag
 | Auth | JWT（Access Token 走 Bearer，Refresh Token 仅 HttpOnly Cookie） |
 | i18n | `zh-CN` / `en-US`，默认 `zh-CN`，strategy `no_prefix` |
 | Media | StorageService 抽象 + LocalStorageDriver（本地文件系统）；S3 / MinIO 未实现（deferred） |
-| Testing | Vitest（Frontend / Backend）、@nestjs/testing、Playwright（后续阶段） |
+| Testing | Vitest（Frontend / Backend）、@nestjs/testing；当前没有跨端 / 浏览器 E2E 用例（Playwright 仅作为 Vitest 传递依赖存在） |
 | 包管理 | pnpm（固定版本，见 `packageManager`） |
 
 ---
@@ -114,13 +114,12 @@ Admin 路由（`/admin/**` 为 CSR，`ssr: false`）：
 /admin/login     登录
 /admin           概览（Dashboard）
 /admin/content-source  统一内容源（只读、版本、状态、详情）
-/admin/work      旧路由，跳转统一内容源
-/admin/lab       旧路由，跳转统一内容源
-/admin/writing   旧路由，跳转统一内容源
-/admin/experience 旧路由，跳转统一内容源
 /admin/media     媒体库（上传 / 编辑 alt / 删除）
-/admin/categories、/admin/tags、/admin/messages、/admin/settings  占位页
+/admin/messages  联系消息
+/admin/categories、/admin/tags、/admin/settings  占位页
 ```
+
+旧 `/admin/work`、`/admin/lab`、`/admin/writing`、`/admin/experience` 编辑页已随旧 CMS 管线删除（不再跳转，直接 404）。
 
 Writing **没有** Gallery（当前仅 Work 与 Lab 有 Public Gallery）。
 
@@ -140,18 +139,23 @@ pnpm --filter backend typecheck   # 类型检查
 当前可用端点：
 
 ```text
-GET  /api/v1/health                     健康检查
-GET  /api/v1/work | /work/:slug         Public Work 列表 / 详情（详情含 gallery）
-GET  /api/v1/lab | /lab/:slug           Public Lab 列表 / 详情（详情含 gallery）
+GET  /api/v1/health                     健康检查（DB 不可用时 503 SERVICE_UNAVAILABLE）
+GET  /api/v1/work | /work/:slug         Public Work 列表 / 详情
+GET  /api/v1/lab | /lab/:slug           Public Lab 列表 / 详情
 GET  /api/v1/writing | /writing/:slug   Public Writing 列表 / 详情
 GET  /api/v1/experience                 Public Experience（发布规则例外，见 docs/API.md §13.2）
-GET  /api/v1/categories | /tags | /settings
+GET  /api/v1/categories | /tags | /settings/public
 POST /api/v1/contact                    联系表单
 POST /api/v1/auth/login|refresh|logout  GET /auth/me
-GET|POST|PATCH|DELETE /api/v1/admin/*   Admin（Work / Lab / Writing / Experience）
+GET  /api/v1/admin/stats                Dashboard 统计
+GET  /api/v1/admin/categories | /tags   Reference 数据（来自生成快照）
+GET  /api/v1/admin/knowledge-content/*  统一内容源（meta / items / items/:kind/:id）
+GET|PATCH /api/v1/admin/messages        联系消息（列表 / 详情 / 状态）
 GET|POST|PATCH|DELETE /api/v1/admin/media  媒体（列表 / 上传 / 编辑 alt / 删除）
 GET  /api/docs                          Swagger（开发环境）
 ```
+
+`/api/v1/admin/works|labs|writings|experiences` 已下线，返回 404。
 
 完整契约以 [docs/API.md](docs/API.md) 为准。
 
@@ -165,9 +169,14 @@ GET  /api/docs                          Swagger（开发环境）
 上传       multipart 单文件（file + 可选 alt），JPEG / PNG / WebP / AVIF，≤10MB，≤40MP
            magic-byte / 扩展名一致性校验；SVG 不在白名单
 媒体库     /admin/media：每页 24、createdAt DESC、alt 编辑、删除（被引用时 409）
-MediaPicker Work / Lab / Writing 编辑器内选择 Cover（单选）与 Gallery（多选，顺序即 sortOrder）
-Public     Cover（Work / Lab / Writing）与 Gallery（仅 Work / Lab），图片失败回退 PlaceholderVisual
+MediaPicker 组件与 composable 仍在仓库中，但旧编辑器已下线，当前没有任何页面接入
+Public     Cover（Work / Lab / Writing 详情页渲染，并作为 og:image / twitter:image 来源）
+           Gallery 渲染逻辑保留（仅 Work / Lab），但生成快照的 gallery 当前恒为空
+           快照中写死的 /media/ 绝对地址在运行时按当前 API origin 重新解析（见 docs/CONTENT-PIPELINE.md）
 ```
+
+媒体库**不会**影响 Public 内容：Public 只读取 Knowledge Base 生成快照，管理员上传的媒体没有进入 Public 的链路
+（闭环需要外部 Knowledge Base 支持媒体引用，尚未实现）。
 
 生产媒体存储（Phase 5-E，已在隔离生产栈中实测）：
 
@@ -199,12 +208,12 @@ docker compose up -d postgres   # 当前应用只需要 PostgreSQL
 
 ```text
 postgres   localhost:5432   必需（已运行、已用于 Prisma migration / seed / API / QA）
-minio      localhost:9000（控制台 9001）  可选，当前未运行；应用未接入对象存储
+minio      127.0.0.1:9000（控制台 127.0.0.1:9001）  可选，当前未运行；应用未接入对象存储
 ```
 
 `docker-compose.yml` 中还包含 `frontend` / `backend` 服务，位于 `app` profile，需要时使用 `docker compose --profile app up` 启动；两者的镜像骨架位于 `docker/`。
 
-**验证状态：PostgreSQL 容器已实际运行并通过 Prisma migration / seed / API / E2E / 浏览器 QA 验证；MinIO 未运行（拉取失败），对象存储接入属 deferred；`docker/*.Dockerfile` 镜像骨架仍未实际运行验证。**
+**验证状态：PostgreSQL 容器已实际运行并通过 Prisma migration / seed / API / E2E / 浏览器 QA 验证；MinIO 未运行（拉取失败），对象存储接入属 deferred；本地 `app` profile 使用的 `docker/*.Dockerfile` dev 镜像骨架未实际运行验证（生产镜像已在隔离生产栈中验证，见 Phase 5-B / 5-E / 5-F）。**
 
 > 生产环境变量（Phase 5-C）：`NODE_ENV=production` 时必须显式提供 `JWT_SECRET`、
 > `JWT_REFRESH_SECRET`、`CONTACT_IP_SALT`；缺失、空白或沿用模板占位值都会让 backend
@@ -387,6 +396,9 @@ Phase 5-G   Backup / Recovery（备份 / 隔离恢复演练 / 一致性 / 保留
 Phase 5-H+  offsite 备份落地、定时调度、CI/CD、公网部署（真实域名 + DNS）未开始
 ```
 
-已完成：Git 仓库（`main`）、pnpm workspace、Design System 与 UI primitives、Public 全站（首页 / Work / Lab / Writing / Experience / About / Contact）、Admin（认证 / Dashboard / Work / Lab / Writing / Experience CMS / 媒体库）、PostgreSQL + Prisma（25 张业务表、1 个 migration）、完整 REST API、媒体上传与选择、Public Cover 与 Public Gallery。
+Phase 4-B ~ 4-E 的 Work / Lab / Writing / Experience CMS 与 Phase 4-F.5 的 MediaPicker 集成属于旧 CMS 管线，
+已在统一内容源迭代中下线（Admin 端点返回 404、旧编辑页删除）。
 
-Admin、Public API 与页面已统一读取 Knowledge Base 生成快照，包含真实个人经历、项目、5 篇已发布文章、服务与公开联系邮箱。旧 PostgreSQL 内容表保留为迁移历史，写入后不会再改变 Public 内容。GitHub / Demo 链接在无真实数据时不会渲染；Gallery 与 Cover 使用原始上传文件（无图片优化管线）。生产站已启用真实域名、HTTPS、备份与 systemd 调度；GitHub Actions CI/CD 与异地备份仍未实现。
+已完成：Git 仓库（`main`）、pnpm workspace、Design System 与 UI primitives、Public 全站（首页 / Work / Lab / Writing / Experience / About / Contact）、Admin（认证 / Dashboard / 统一内容源只读视图 / 媒体库 / 联系消息）、PostgreSQL + Prisma（25 张业务表、1 个 migration）、完整 REST API、媒体上传与管理、Public Cover 渲染。
+
+Admin、Public API 与页面已统一读取 Knowledge Base 生成快照，包含真实个人经历、项目、5 篇已发布文章、服务与公开联系邮箱。旧 PostgreSQL 内容表保留为迁移历史，写入后不会再改变 Public 内容。GitHub / Demo 链接在无真实数据时不会渲染；Gallery 与 Cover 使用原始上传文件（无图片优化管线）。生产站已启用真实域名与 HTTPS，备份脚本与保留策略已实现；定时调度、offsite 备份、GitHub Actions CI/CD 与公网部署属 Phase 5-H+，尚未开始。

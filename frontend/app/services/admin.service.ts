@@ -3,6 +3,10 @@ export interface AdminStats {
   labs: { published: number; draft: number; archived: number }
   writings: { published: number; draft: number; archived: number }
   experiences: { total: number }
+  /** 后端 AdminService.getStats 始终返回（knowledge-content.service.ts getDashboardCounts） */
+  services: { published: number; draft: number; archived: number }
+  profile: { published: number; draft: number; archived: number }
+  technology: number
   messages: { unread: number; total: number }
   media: { total: number }
 }

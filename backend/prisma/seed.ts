@@ -54,7 +54,8 @@ type ContentSeed = {
 }
 
 async function main() {
-  const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@example.com'
+  // 登录按小写邮箱查询（UsersService.findByEmail），seed 必须写入同样规范化后的值
+  const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@example.com').trim().toLowerCase()
   const adminPassword = process.env.ADMIN_PASSWORD ?? 'dev-only-password'
 
   const admin = await prisma.user.upsert({

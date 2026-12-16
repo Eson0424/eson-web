@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import enUS from '../../i18n/locales/en-US.json'
 import zhCN from '../../i18n/locales/zh-CN.json'
-import { isPublicEmploymentTypeVisible } from '../../app/utils/experience-display'
-import { EMPLOYMENT_TYPES } from '../../app/utils/experience-form'
+import { EMPLOYMENT_TYPES } from '../../app/utils/experience-display'
 
 // P1-2：Public Experience 页面不得直接显示数据库枚举（FULL_TIME 等）。
 // 这里锁定「所有真实存在的 employmentType 都有 Public i18n 映射」这一契约。
@@ -43,26 +42,5 @@ describe('public experience employmentType labels', () => {
     expect(Object.keys(PUBLIC_LABELS['zh-CN']).sort()).toEqual(
       Object.keys(PUBLIC_LABELS['en-US']).sort(),
     )
-  })
-})
-
-// P1-2 后续：学历等条目使用 OTHER，Public 层不展示（数据库与 Admin 仍然保留该值）。
-describe('public experience employmentType visibility', () => {
-  it('hides OTHER so education entries do not read as an employment type', () => {
-    expect(isPublicEmploymentTypeVisible('OTHER')).toBe(false)
-  })
-
-  it('keeps every other real employment type visible', () => {
-    const visible = EMPLOYMENT_TYPES.filter((type) => isPublicEmploymentTypeVisible(type))
-
-    expect(visible.sort()).toEqual(
-      EMPLOYMENT_TYPES.filter((type) => type !== 'OTHER').sort(),
-    )
-  })
-
-  it('hides missing values instead of rendering an empty separator', () => {
-    expect(isPublicEmploymentTypeVisible(null)).toBe(false)
-    expect(isPublicEmploymentTypeVisible(undefined)).toBe(false)
-    expect(isPublicEmploymentTypeVisible('')).toBe(false)
   })
 })

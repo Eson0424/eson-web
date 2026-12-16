@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sortExperiences } from '~/utils/aurora'
-import { createCollectionPageSchema } from '~/utils/structured-data'
+import { createCollectionPageSchema, serializeJsonLd } from '~/utils/structured-data'
 
 const { t, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
@@ -40,7 +40,7 @@ useSeoMeta({
 
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
-  script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(collectionJsonLd.value) }],
+  script: [{ type: 'application/ld+json', innerHTML: serializeJsonLd(collectionJsonLd.value) }],
 }))
 </script>
 

@@ -22,6 +22,10 @@ let asyncData: {
   run: () => Promise<void>
 }
 
+/** useAsyncData 收到的 watch 源与上一次快照（用于模拟 query 变化触发的重新请求） */
+let queryWatchSources: Array<() => unknown> = []
+let querySnapshot = ''
+
 const item: AdminMediaItem = {
   id: 'm1',
   url: 'http://storage.test/m1.webp',
@@ -58,6 +62,8 @@ function conflict(details: unknown) {
 }
 
 function stubGlobals() {
+  queryWatchSources = []
+
   vi.stubGlobal('reactive', reactive)
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('computed', computed)
@@ -68,7 +74,11 @@ function stubGlobals() {
   vi.stubGlobal('createError', (options: { statusCode: number; statusMessage: string }) =>
     Object.assign(new Error(options.statusMessage), options),
   )
-  vi.stubGlobal('useAsyncData', (_key: string, handler: () => Promise<unknown>) => {
+  vi.stubGlobal('useAsyncData', (
+    _key: string,
+    handler: () => Promise<unknown>,
+    options?: { watch?: Array<() => unknown> },
+  ) => {
     const data = ref<unknown>(null)
     const status = ref<string>('idle')
     const error = ref<unknown>(null)
@@ -85,9 +95,32 @@ function stubGlobals() {
     }
 
     asyncData = { data, status, error, run }
+    queryWatchSources = options?.watch ?? []
+    querySnapshot = queryState()
 
     return { data, status, error, refresh: run }
   })
+}
+
+function queryState() {
+  return JSON.stringify(queryWatchSources.map((source) => source()))
+}
+
+/**
+ * 模拟 Nuxt `useAsyncData` 的 `watch`：只有 query 真的变化时才重新执行一次 handler。
+ * 返回是否真的触发了请求（用于断言"只发一次请求"）。
+ */
+async function flushQueryWatch(): Promise<boolean> {
+  const next = queryState()
+
+  if (next === querySnapshot) {
+    return false
+  }
+
+  querySnapshot = next
+  await asyncData.run()
+
+  return true
 }
 
 beforeEach(() => {
@@ -167,7 +200,7 @@ describe('useAdminMediaLibrary listing', () => {
 })
 
 describe('useAdminMediaLibrary upload', () => {
-  it('uploads a valid image, resets to page 1 and reloads the list', async () => {
+  it('resets to page 1 and lets the query watcher fire the single list request', async () => {
     service.list.mockResolvedValue(page([item]))
     service.upload.mockResolvedValue(item)
 
@@ -175,6 +208,9 @@ describe('useAdminMediaLibrary upload', () => {
     const file = pngFile()
 
     library.query.page = 2
+    // 翻页本身就会触发一次 watcher 请求（生产行为），先把它结算掉再统计上传后的请求数。
+    expect(await flushQueryWatch()).toBe(true)
+    service.list.mockClear()
 
     const result = await library.uploadFile(file, 'Cover image')
 
@@ -184,6 +220,28 @@ describe('useAdminMediaLibrary upload', () => {
     expect(library.uploadErrorKey.value).toBeNull()
     expect(library.isUploading.value).toBe(false)
     expect(library.query.page).toBe(1)
+    // page 变化由 useAsyncData 的 query watcher 触发，composable 自身不能再显式 refresh。
+    expect(service.list).not.toHaveBeenCalled()
+
+    expect(await flushQueryWatch()).toBe(true)
+    expect(service.list).toHaveBeenCalledTimes(1)
+    expect(service.list).toHaveBeenLastCalledWith('test-token', { page: 1, pageSize: 24 })
+  })
+
+  it('reloads exactly once when the upload already happens on the first page', async () => {
+    service.list.mockResolvedValue(page([item]))
+    service.upload.mockResolvedValue(item)
+
+    const library = useAdminMediaLibrary()
+
+    const result = await library.uploadFile(pngFile())
+
+    expect(result).toBe(true)
+    expect(library.query.page).toBe(1)
+    expect(service.list).toHaveBeenCalledTimes(1)
+
+    // 已经在第一页：query 不变，watcher 不会再补发第二次请求。
+    expect(await flushQueryWatch()).toBe(false)
     expect(service.list).toHaveBeenCalledTimes(1)
   })
 

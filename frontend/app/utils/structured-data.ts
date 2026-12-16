@@ -28,6 +28,14 @@ function absoluteUrl(siteUrl: string, path: string): string {
   return new URL(path, siteUrl).toString()
 }
 
+/**
+ * JSON-LD 序列化：内容里的 `</script>` 会提前闭合内联 script，
+ * 因此把 `<` 转成等价的 Unicode 转义（JSON 语义不变）。
+ */
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c')
+}
+
 export function createPersonSchema(input: PersonSchemaInput) {
   return {
     '@context': 'https://schema.org',

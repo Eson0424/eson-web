@@ -71,9 +71,14 @@ export function useAdminMediaLibrary() {
       await service.upload(token, file as File, alt)
       uploadSuccess.value = true
 
-      // 新图片按 createdAt DESC 排在最前
-      list.query.page = 1
-      await list.refresh()
+      // 新图片按 createdAt DESC 排在最前。
+      // 只有当 page 真的变化时才写 query（由 useAsyncData 的 query watcher 触发唯一一次请求），
+      // 否则显式 refresh；两者同时做会发出两次重复请求。
+      if (list.query.page !== 1) {
+        list.query.page = 1
+      } else {
+        await list.refresh()
+      }
 
       return true
     } catch (error) {

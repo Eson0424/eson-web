@@ -77,7 +77,13 @@ export function useAdminMessages() {
     try {
       const updated = await service.updateStatus(token, message.id, status)
 
-      list.replaceItem(updated)
+      // 筛选生效时，改状态后条目可能不再匹配当前筛选（例如 UNREAD 筛选下改成 READ）：
+      // 这时必须重新拉取，否则条目会残留在列表里；仍匹配时保留局部替换，避免整页请求。
+      if (query.status && updated.status !== query.status) {
+        await list.refresh()
+      } else {
+        list.replaceItem(updated)
+      }
 
       return true
     } catch (error) {

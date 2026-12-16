@@ -21,6 +21,7 @@
 
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
+import { pathToFileURL } from 'node:url'
 import { deterministicUuid } from './content/deterministic-uuid.js'
 import {
   CATEGORY_SEEDS,
@@ -151,7 +152,7 @@ async function importTaxonomy(
 }
 
 /** Work / Lab / Writing：按 slug upsert 主体 + 翻译 + join 行 */
-async function importContent(
+export async function importContent(
   prisma: PrismaClient,
   kind: ContentKind,
   seed: ContentSeed,
@@ -189,9 +190,13 @@ async function importContent(
 
   if (existing) {
     stats.updated += 1
-    if (!dryRun) {
-      await content.update({ where: { id: existing.id }, data: base })
+
+    // dry-run 必须在任何写入之前退出：翻译与 join 表的 upsert 同样属于写入。
+    if (dryRun) {
+      return
     }
+
+    await content.update({ where: { id: existing.id }, data: base })
   } else {
     stats.created += 1
     if (dryRun) {
@@ -414,4 +419,9 @@ async function main(): Promise<void> {
   }
 }
 
-await main()
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (invokedDirectly) {
+  await main()
+}

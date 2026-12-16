@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { WritingContentBlock, WritingDetail } from '~/types/writing'
-import { toCoverImage } from '~/utils/cover'
 import { formatDisplayDate } from '~/utils/date-display'
-import { createBreadcrumbSchema } from '~/utils/structured-data'
+import { createBreadcrumbSchema, serializeJsonLd } from '~/utils/structured-data'
 
 definePageMeta({
   key: (route) => route.fullPath,
@@ -42,11 +41,9 @@ const canonicalUrl = computed(() =>
 )
 const pageTitle = computed(() => detail.value?.seoTitle ?? `${detail.value?.title ?? ''} — ESON`)
 const description = computed(() => detail.value?.seoDescription ?? detail.value?.excerpt ?? '')
-const image = computed(() =>
-  toCoverImage(detail.value?.cover, {
-    apiBase: runtimeConfig.public.apiBase,
-    altFallback: detail.value?.title ?? '',
-  }),
+const { image } = useCoverMeta(
+  () => detail.value?.cover,
+  () => detail.value?.title ?? '',
 )
 const toc = computed(() =>
   (detail.value?.content ?? [])
@@ -128,16 +125,10 @@ useHead(() => ({
       ? [{ property: 'article:section', content: detail.value.categories[0] }]
       : []),
     ...(detail.value?.tags ?? []).map((tag) => ({ property: 'article:tag', content: tag })),
-    ...(image.value
-      ? [
-          { key: 'og:image', property: 'og:image', content: image.value.src },
-          { key: 'twitter:image', name: 'twitter:image', content: image.value.src },
-        ]
-      : []),
   ],
   script: [
-    { type: 'application/ld+json', innerHTML: JSON.stringify(articleSchema.value) },
-    { type: 'application/ld+json', innerHTML: JSON.stringify(breadcrumbSchema.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(articleSchema.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(breadcrumbSchema.value) },
   ],
 }))
 </script>
@@ -203,10 +194,10 @@ useHead(() => ({
         </component>
         <p v-else-if="block.kind === 'paragraph'"><WritingInlineText :text="block.text" /></p>
         <ol v-else-if="block.kind === 'list' && block.ordered">
-          <li v-for="item in block.items" :key="item"><WritingInlineText :text="item" /></li>
+          <li v-for="(item, itemIndex) in block.items" :key="`${block.id}-ol-${itemIndex}`"><WritingInlineText :text="item" /></li>
         </ol>
         <ul v-else-if="block.kind === 'list'">
-          <li v-for="item in block.items" :key="item"><WritingInlineText :text="item" /></li>
+          <li v-for="(item, itemIndex) in block.items" :key="`${block.id}-ul-${itemIndex}`"><WritingInlineText :text="item" /></li>
         </ul>
         <blockquote v-else-if="block.kind === 'quote'">
           <p>{{ block.text }}</p>
@@ -223,7 +214,7 @@ useHead(() => ({
 
     <footer class="mt-16 border-t border-hairline pt-8">
       <div class="flex flex-wrap gap-2">
-        <span v-for="tag in detail.tags" :key="tag" class="aurora-chip">{{ tag }}</span>
+        <span v-for="(tag, tagIndex) in detail.tags" :key="`tag-${tagIndex}`" class="aurora-chip">{{ tag }}</span>
       </div>
 
       <nav class="mt-8 grid gap-4 md:grid-cols-2" :aria-label="t('writing.articleNavigationLabel')">

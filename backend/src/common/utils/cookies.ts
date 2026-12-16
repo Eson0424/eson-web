@@ -12,7 +12,12 @@ export function readCookie(request: Request, name: string): string | null {
     const [key, ...rest] = part.trim().split('=')
 
     if (key === name) {
-      return decodeURIComponent(rest.join('='))
+      try {
+        return decodeURIComponent(rest.join('='))
+      } catch {
+        // 非法百分号编码按未提供 Cookie 处理，避免未认证请求触发 500
+        return null
+      }
     }
   }
 
@@ -25,18 +30,20 @@ export interface RefreshCookieOptions {
 }
 
 /** Refresh Token 只通过 HttpOnly Cookie 传输（AGENTS §24、API §4） */
+export const REFRESH_COOKIE_PATH = '/api/v1/auth'
+
 export function setRefreshCookie(response: Response, token: string, options: RefreshCookieOptions) {
   response.cookie('refresh_token', token, {
     httpOnly: true,
-    sameSite: 'lax',
+    // Admin 为 CSR 且生产为同域部署；刷新请求来自同站脚本（XHR），Strict 不影响刷新/登出。
+    sameSite: 'strict',
     secure: options.secure,
-    // Path=/ ：使 cookie 也能被前端 SSR（Nuxt server）接收并转发给 API，
-    // 否则跨端口部署时 SSR 无法恢复会话（HttpOnly + SameSite=Lax 仍然保持）。
-    path: '/',
+    // 仅限 auth 命名空间，避免被其它 API 路径与前端 SSR 请求无谓携带。
+    path: REFRESH_COOKIE_PATH,
     maxAge: options.maxAgeMs,
   })
 }
 
 export function clearRefreshCookie(response: Response) {
-  response.clearCookie('refresh_token', { path: '/' })
+  response.clearCookie('refresh_token', { path: REFRESH_COOKIE_PATH })
 }

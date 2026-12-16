@@ -55,9 +55,18 @@ sudo IMAGE_TAG=content-ae32501f722be115 \
 - `/content-version.json` returns `ae32501f722be115`.
 - Authenticated `/api/v1/admin/knowledge-content/meta` returns the same version and `mode: read-only`.
 - `/admin/content-source` displays the same 10 bilingual article records.
-- `/admin/writing` redirects to `/admin/content-source?kind=writing`.
+- `/admin/writing` redirects to `/admin/content-source?kind=writing`. **(superseded — see note below)**
 - Database-only article edits do not affect Public API content.
 - All four production containers remain healthy.
+
+> **Superseded after the legacy CMS retirement.** The `/admin/writing` redirect was
+> implemented by `frontend/app/middleware/admin-content-legacy.ts`, which has since been
+> deleted together with the legacy Admin content pages
+> (`pages/admin/work|lab|writing|experience/**`) and the legacy Admin content CRUD
+> endpoints (`/api/v1/admin/works|labs|writings|experiences`, now plain 404).
+> `/admin/writing` no longer resolves; use `/admin/content-source?kind=writing`.
+> There is also no longer any database-side article editing path at all — the
+> PostgreSQL content tables are not read by Public and have no Admin write endpoint.
 
 ## Rollback
 

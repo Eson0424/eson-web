@@ -4,16 +4,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import type { NextFunction, Request, Response } from 'express'
 import helmet from 'helmet'
+import { randomUUID } from 'node:crypto'
 import { AppModule } from './app.module.js'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js'
+import { PinoLoggerService, createPinoLogger } from './common/logging/pino-logger.service.js'
 import { readEnv } from './config/env.js'
 import { StorageService } from './modules/media/storage.service.js'
 
 async function bootstrap(): Promise<void> {
   const env = readEnv()
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  const pino = createPinoLogger({ level: env.logLevel })
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true })
 
+  app.useLogger(new PinoLoggerService(pino))
+  app.flushLogs()
   app.setGlobalPrefix('api/v1')
 
   /**
@@ -28,6 +33,38 @@ async function bootstrap(): Promise<void> {
    * 由 NUXT_PUBLIC_SITE_URL 与 MEDIA_PUBLIC_BASE_URL 显式配置为 https。
    */
   app.set('trust proxy', 1)
+
+  // 请求日志：只记录 method/path/status/duration/requestId/userId；不记录 query 或 header（避免 token/cookie 入日志）
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const incoming = request.headers['x-request-id']
+    const requestId =
+      typeof incoming === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(incoming)
+        ? incoming
+        : randomUUID()
+    const startedAt = process.hrtime.bigint()
+
+    response.setHeader('x-request-id', requestId)
+
+    response.on('finish', () => {
+      const authenticated = (request as Request & { user?: { id?: string } }).user
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6
+
+      pino.info(
+        {
+          event: 'http.request',
+          requestId,
+          method: request.method,
+          path: request.path,
+          status: response.statusCode,
+          durationMs: Math.round(durationMs * 1000) / 1000,
+          ...(authenticated?.id ? { userId: authenticated.id } : {}),
+        },
+        'HTTP request',
+      )
+    })
+
+    next()
+  })
 
   app.use(helmet())
   /**
@@ -62,6 +99,9 @@ async function bootstrap(): Promise<void> {
     origin: env.corsOrigin,
     credentials: true,
   })
+  // 显式声明 JSON 请求体上限（与 docs/API.md 一致，避免默认 100kb 产生意外 413）
+  app.useBodyParser('json', { limit: '1mb' })
+  app.useBodyParser('urlencoded', { extended: true, limit: '1mb' })
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

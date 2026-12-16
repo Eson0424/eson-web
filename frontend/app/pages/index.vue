@@ -5,7 +5,7 @@ import {
   splitHeadlineLines,
   statusTone,
 } from '~/utils/aurora'
-import { createPersonSchema, createWebsiteSchema } from '~/utils/structured-data'
+import { createPersonSchema, createWebsiteSchema, serializeJsonLd } from '~/utils/structured-data'
 
 const { t, locale } = useI18n()
 const runtimeConfig = useRuntimeConfig()
@@ -104,8 +104,8 @@ useSeoMeta({
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
   script: [
-    { type: 'application/ld+json', innerHTML: JSON.stringify(websiteJsonLd.value) },
-    { type: 'application/ld+json', innerHTML: JSON.stringify(personJsonLd.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(websiteJsonLd.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(personJsonLd.value) },
   ],
 }))
 </script>

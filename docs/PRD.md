@@ -98,7 +98,10 @@ Eson_web 是一个以 **ESON 个人品牌**为核心的专业软件工程师个�
 - 技术研究
 - 自动化工具
 
-因此 V1 必须具备真正可用的 CMS/Admin 能力。
+因此 V1 必须具备真正可用的 Admin 能力，用于查看与运维内容，而不是在站内直接编辑内容。
+
+> 内容编辑的唯一事实源是外部 `ESON-Knowledge-Base`；本仓库的 Admin 通过
+> `/admin/content-source` 只读查看同一版本的生成快照，不提供内容写入通道。
 
 ---
 
@@ -327,7 +330,7 @@ English
 - Experience
 - Contact
 
-Admin 中的可管理内容也应考虑双语字段。
+Admin 中展示的内容快照同样是双语记录（`zh-CN` / `en-US`）。
 
 ---
 
@@ -356,16 +359,16 @@ Admin 中的可管理内容也应考虑双语字段。
 ```text
 /admin                （Dashboard）
 ├── /admin/login
-├── /admin/work
-├── /admin/lab
-├── /admin/writing
-├── /admin/experience
-├── /admin/categories
-├── /admin/tags
+├── /admin/content-source   （唯一权威内容入口，只读）
+├── /admin/categories       （占位页）
+├── /admin/tags             （占位页）
 ├── /admin/media
 ├── /admin/messages
-└── /admin/settings
+└── /admin/settings         （只读）
 ```
+
+> 旧 `/admin/work`、`/admin/lab`、`/admin/writing`、`/admin/experience`
+> （含 `new` / `[id]/edit`）已下线，路由与页面均已删除。
 
 ---
 
@@ -528,8 +531,10 @@ Demo
 Next Work
 ```
 
-> 状态（Phase 4-F.6.2）：`Gallery` 已实现（Work 与 Lab 的详情页均渲染 Gallery；Writing 不含 Gallery）。
+> 状态：`Gallery` 渲染已实现（Work 与 Lab 的详情页均渲染 Gallery；Writing 不含 Gallery），
+> 但当前 Knowledge Base 快照的 `gallery` 恒为空，因此页面上不会出现图片。
 > Gallery 为静态展示，不含 lightbox / zoom / fullscreen。渲染规则见 docs/DESIGN.md §15.1。
+> 封面（Cover）由详情页渲染，并同步输出 `og:image` / `twitter:image`（见 docs/ARCHITECTURE.md §30）。
 
 具体字段在数据库设计阶段确定。
 
@@ -718,7 +723,8 @@ Message
 
 # 16. Admin
 
-Admin 是真正可用的内容管理系统。
+Admin 是内容与运维后台：只读查看 Knowledge Base 生成快照，并管理媒体与联系消息。
+Admin 不写业务内容。
 
 ---
 
@@ -735,6 +741,9 @@ Admin 是真正可用的内容管理系统。
 - Session / Token 管理
 - Logout
 
+> Logout 只清除 HttpOnly refresh Cookie；无状态 access token 在 TTL 内仍然有效，
+> 仓库内没有 token 撤销机制（见 docs/ARCHITECTURE.md §20）。
+
 ---
 
 ## 16.2 Dashboard
@@ -748,115 +757,119 @@ Admin 是真正可用的内容管理系统。
 展示：
 
 ```text
-Work
-Lab
-Writing
-Messages
+已发布内容统计（按 kind，来自 Knowledge Base 快照）
+内容分布图
+最近更新条目
+快捷入口（媒体上传）
 ```
 
 以及：
 
-- 最近项目
-- 最近文章
-- 最近消息
-- 系统状态
+- 内容版本（contentVersion）
+- 页脚静态状态文案（`SYSTEM NORMAL`，不是实时健康检查）
+
+> 页面同时请求 `GET /api/v1/admin/stats`，但只用于加载 / 失败状态判断，
+> 统计数据本身未在页面渲染。
+
+---
+
+## 16.3 Content Source
+
+```text
+/admin/content-source
+```
+
+唯一权威的 Admin 内容入口：
+
+- 只读列出 Knowledge Base 管理快照的全部记录（`draft / published / archived`、
+  `public / internal / restricted`）
+- 支持按 kind / locale / status / visibility / 关键字筛选
+- 查看单条记录详情
+- 对比 Admin 快照与 Public 快照的 contentVersion 是否一致
+
+> 没有创建 / 编辑 / 发布 / 删除内容的入口；内容变更只能在外部
+> `ESON-Knowledge-Base` 完成后重新生成快照。
 
 ---
 
 # 17. Work Management
 
-Admin：
+**已下线（retired）。**
 
 ```text
-/admin/work
+/admin/work            （index / new / [id]/edit 均已删除）
+/api/v1/admin/works    （全部 verb / 路由已删除，请求返回 404）
 ```
 
-支持：
-
-- Create
-- Read
-- Update
-- Delete
-- Publish
-- Unpublish
-- Featured
-- Sort
+原能力（Create / Read / Update / Delete / Publish / Unpublish / Featured / Sort）
+已随旧 CMS 管线移除；Work 内容改由 `/admin/content-source?kind=project` 只读查看。
 
 ---
 
 # 18. Lab Management
 
-Admin：
+**已下线（retired）。**
 
 ```text
-/admin/lab
+/admin/lab             （index / new / [id]/edit 均已删除）
+/api/v1/admin/labs     （全部 verb / 路由已删除，请求返回 404）
 ```
 
-支持：
-
-- Create
-- Edit
-- Delete
-- Publish
-- Draft
-- Featured
-- Sort
+原能力（Create / Edit / Delete / Publish / Draft / Featured / Sort）已随旧 CMS 管线移除；
+Lab 内容改由 `/admin/content-source?kind=lab` 只读查看。
 
 ---
 
 # 19. Writing Management
 
-Admin：
+**已下线（retired）。**
 
 ```text
-/admin/writing
+/admin/writing           （index / new / [id]/edit 均已删除）
+/api/v1/admin/writings   （全部 verb / 路由已删除，请求返回 404）
 ```
 
-支持：
-
-- Create
-- Edit
-- Delete
-- Draft
-- Publish
-- Categories
-- Tags
-- Featured
+原能力（Create / Edit / Delete / Draft / Publish / Categories / Tags / Featured）
+已随旧 CMS 管线移除；Writing 内容改由 `/admin/content-source?kind=writing` 只读查看。
 
 ---
 
 # 20. Experience Management
 
-Admin：
+**已下线（retired）。**
 
 ```text
-/admin/experience
+/admin/experience           （index / new / [id]/edit 均已删除）
+/api/v1/admin/experiences   （全部 verb / 路由已删除，请求返回 404）
 ```
 
-支持：
-
-- Create
-- Edit
-- Delete
-- Sort
-- Publish / Hide
+原能力（Create / Edit / Delete / Sort / Publish / Hide）已随旧 CMS 管线移除；
+Experience 内容改由 `/admin/content-source?kind=experience` 只读查看。
 
 ---
 
 # 21. Categories / Tags
 
-用于管理：
+Public 侧：
 
 ```text
-Categories
-Tags
+GET /api/v1/categories
+GET /api/v1/tags
 ```
 
-可以应用于：
+由 Knowledge Base 快照派生，返回的 slug 可直接用于 Work / Lab / Writing 的
+`category` / `tag` 过滤。
 
-- Work
-- Lab
-- Writing
+Admin 侧：
+
+```text
+GET /api/v1/admin/categories   （只读引用选项）
+GET /api/v1/admin/tags         （只读引用选项）
+```
+
+这两条 Admin 端点读取旧 PostgreSQL taxonomy 表，**不提供写接口**；
+`/admin/categories` 与 `/admin/tags` 页面目前是占位页。
+分类与标签不再由 Admin 创建或编辑，而是随 Knowledge Base 快照生成。
 
 ---
 
@@ -879,6 +892,11 @@ Admin：
 
 V1 应建立统一媒体管理能力，而不是把图片路径硬编码到页面中。
 
+> **媒体库不进入 Public 内容。** Public 页面只读取 Knowledge Base 生成快照，
+> 在 `/admin/media` 上传的媒体不会出现在任何 Public 页面；当前快照的 `gallery` 恒为空，
+> 封面地址由 Knowledge Base 直接给出。闭环需要 Knowledge Base 支持媒体引用，尚未实现
+> （见 docs/CONTENT-PIPELINE.md 的「媒体与 Public 内容」）。
+
 ---
 
 # 23. Messages
@@ -891,10 +909,14 @@ Contact Form 提交的数据进入：
 
 支持：
 
-- 查看
+- 查看（列表 + 详情）
 - 标记已读
 - 标记未读
-- 删除
+- 归档（`ARCHIVED`）
+
+不提供删除接口（`GET /api/v1/admin/messages`、`GET .../:id`、`PATCH .../:id`）。
+访客提交内容不可被后台改写；后台只保存 `name` / `email` / `subject` / `message` /
+`status` / `ipHash`，不保存原始 IP 与 User-Agent。
 
 ---
 
@@ -906,16 +928,17 @@ Admin：
 /admin/settings
 ```
 
-用于管理：
+当前为只读页面，展示公开设置（来自 `GET /api/v1/settings/public`）：
 
 - Site Title
 - Description
-- Social Links
 - Contact Email
-- SEO
-- Language
-- Site Status
-- Other Global Settings
+- Location
+- Default Locale
+- Availability
+
+> 没有 `/api/v1/admin/settings` 写接口；Social Links / SEO / Language / Site Status
+> 等写能力尚未实现。
 
 ---
 
@@ -1006,6 +1029,10 @@ User
 SiteSetting
 ```
 
+> Work / Lab / Writing / Experience / Category / Tag 的**展示内容**来自 Knowledge Base
+> 生成快照；PostgreSQL 中的同名表作为历史迁移数据保留，Public 不再读取
+> （见 docs/ARCHITECTURE.md §17、§24）。
+
 ---
 
 # 27. 权限
@@ -1019,12 +1046,19 @@ Admin
 Admin 才能：
 
 - 登录后台
+- 只读查看 Knowledge Base 内容快照
+- 上传 / 编辑 alt / 删除媒体
+- 管理消息（改状态）
+- 查看公开设置
+
+Admin **不能**（能力已下线或未实现）：
+
 - 创建内容
 - 编辑内容
 - 删除内容
 - 发布内容
-- 管理消息
 - 修改网站设置
+- 写入 Knowledge Base
 
 普通访客：
 
@@ -1101,12 +1135,16 @@ Mobile
 - Image Optimization
 - Code Splitting
 - Animation Optimization
-- WebGL 降级
 - Mobile Performance
 - Loading State
 - Error State
 
 对于低性能设备，应允许降低部分视觉效果。
+
+> 当前前端动效为 CSS + `requestAnimationFrame`，未使用 GSAP / Lenis / Three.js / WebGL，
+> 因此不存在 WebGL 降级路径；图片优化管线仍未实现（见 docs/ARCHITECTURE.md §29、§33、§34）。
+> 生成快照（`frontend/app/data/content.generated.ts`，约 117KB 双语内容）目前仍全量打入
+> 所有路由的客户端包，尚未按 locale 拆分或按需加载。
 
 ---
 
@@ -1150,6 +1188,20 @@ Admin 系统必须考虑：
 - File Upload Validation
 
 敏感配置不得提交到 Git。
+
+已落地的关键约束：
+
+- Access Token 只走 `Authorization: Bearer`；Refresh Token 只走 HttpOnly Cookie
+  （`Path=/api/v1/auth`、`SameSite=Strict`）
+- Admin API 同时由 `JwtAuthGuard` + `AdminRoleGuard` 保护；Guard 以数据库用户状态与当前角色为准
+- 登录 5 次 / 15 分钟、刷新 30 次 / 15 分钟限流；登录对未知账号执行 dummy 校验以对齐耗时
+- 生产环境拒绝 `JWT_SECRET === JWT_REFRESH_SECRET`，拒绝通配符 CORS
+- JSON / urlencoded 请求体上限 `1mb`
+- `/admin` 与 `/admin/*` 由 Caddy 注入 `X-Robots-Tag: noindex, nofollow`；
+  `robots.txt` 使用 `Disallow: /admin`
+
+> 已知限制：登出只清除 refresh Cookie，无状态 access token 在 TTL 内仍有效
+> （无撤销列表 / 会话表）。
 
 ---
 
@@ -1222,15 +1274,14 @@ Writing Error
 
 - Login
 - Dashboard
-- Work CRUD
-- Lab CRUD
-- Writing CRUD
-- Experience CRUD
-- Category
-- Tag
-- Media
-- Messages
-- Settings
+- Content Source（只读 Knowledge Base 快照）
+- Media（上传 / alt / 删除）
+- Messages（查看 + 改状态）
+- Settings（只读）
+- Category / Tag（占位页）
+
+> 不在 V1 范围：Admin 内的 Work / Lab / Writing / Experience CRUD 与内容发布
+> （已下线，见 §17–§20）。
 
 ### 工程能力
 

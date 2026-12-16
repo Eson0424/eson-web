@@ -5,6 +5,39 @@ import { describe, expect, it, beforeAll, afterAll } from 'vitest'
 import { AppModule } from '../src/app.module.js'
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter.js'
 import { ResponseInterceptor } from '../src/common/interceptors/response.interceptor.js'
+import { KNOWLEDGE_DOCUMENTS } from '../src/content/knowledge-content.generated.js'
+import { PrismaService } from '../src/prisma/prisma.service.js'
+
+interface SnapshotItem {
+  id: string
+  slug?: string
+  status: string
+  visibility: string
+  order?: number
+}
+
+interface SnapshotDocument {
+  kind: string
+  locale: string
+  items: SnapshotItem[]
+}
+
+// Public 内容与 Admin 计数都来自同一份生成快照：用快照推导预期值，
+// 断言的是「只暴露 published + public」「计数口径」这些契约，而不是某次内容同步的具体清单。
+const SNAPSHOT = KNOWLEDGE_DOCUMENTS as unknown as SnapshotDocument[]
+
+function snapshotItems(kind: string, locale = 'zh-CN'): SnapshotItem[] {
+  return SNAPSHOT.filter((doc) => doc.kind === kind && doc.locale === locale).flatMap(
+    (doc) => doc.items,
+  )
+}
+
+function publicSlugs(kind: string): string[] {
+  return snapshotItems(kind)
+    .filter((item) => item.status === 'published' && item.visibility === 'public')
+    .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0) || a.id.localeCompare(b.id))
+    .map((item) => item.slug ?? item.id)
+}
 
 /**
  * API integration tests（需要真实 PostgreSQL）。
@@ -17,6 +50,8 @@ const describeWithDatabase = databaseUrl ? describe : describe.skip
 
 describeWithDatabase('Public API (e2e)', () => {
   let app: INestApplication
+  let prisma: PrismaService
+  const createdContactIds: string[] = []
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
@@ -27,9 +62,15 @@ describeWithDatabase('Public API (e2e)', () => {
     app.useGlobalInterceptors(new ResponseInterceptor())
     app.useGlobalFilters(new AllExceptionsFilter())
     await app.init()
+    prisma = app.get(PrismaService)
   })
 
   afterAll(async () => {
+    // 联系表单用例会写入本地开发库：只删除本轮自己创建的行，避免反复跑 e2e 堆积数据。
+    if (createdContactIds.length > 0) {
+      await prisma.contactMessage.deleteMany({ where: { id: { in: createdContactIds } } })
+    }
+
     await app?.close()
   })
 
@@ -44,8 +85,10 @@ describeWithDatabase('Public API (e2e)', () => {
   it('never exposes draft or archived work', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/work?pageSize=100').expect(200)
     const slugs = (response.body.data as Array<{ slug: string }>).map((item) => item.slug)
+    const expected = publicSlugs('project')
 
-    expect(slugs).toEqual(['eson-web', 'amazon-ai', 'amazon-us-marketplace'])
+    expect(expected.length).toBeGreaterThan(0)
+    expect(slugs).toEqual(expected)
   })
 
   it('falls back to zh-CN when the requested locale is unsupported', async () => {
@@ -242,6 +285,7 @@ describeWithDatabase('Public API (e2e)', () => {
 
     expect(response.body.data).toMatchObject({ status: 'UNREAD' })
     expect(JSON.stringify(response.body)).not.toContain('127.0.0.1')
+    createdContactIds.push(response.body.data.id)
   })
 
   it('applies the contact rate limit foundation', async () => {
@@ -256,7 +300,12 @@ describeWithDatabase('Public API (e2e)', () => {
 
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const response = await request(app.getHttpServer()).post('/api/v1/contact').send(payload)
+
       statuses.push(response.status)
+
+      if (response.status === 201) {
+        createdContactIds.push(response.body.data.id)
+      }
     }
 
     expect(statuses).toContain(429)
@@ -279,8 +328,8 @@ describeWithDatabase('Public API (e2e)', () => {
       .set('Authorization', `Bearer ${login.body.data.accessToken}`)
       .expect(200)
 
-    // 结构与非负整数校验：vitest 会并行跑 e2e 文件，Admin Work 用例会临时增删 Work，
-    // 因此这里断言真实存在的形状与 seed 下限，而不是绑定精确计数。
+    // 结构与非负整数校验：断言真实存在的形状与 seed 下限，而不是绑定精确计数。
+    // （旧 Admin 内容 CRUD 已下线，不再有 e2e 用例临时增删 Work / Lab / Writing。）
     for (const count of [
       stats.body.data.works.published,
       stats.body.data.works.draft,
@@ -298,12 +347,15 @@ describeWithDatabase('Public API (e2e)', () => {
 
     // Content counts now come from the generated Knowledge Base snapshot.
     // Admin counts include published restricted content such as SSQ-Analysis.
-    expect(stats.body.data.works.published).toBe(4)
-    expect(stats.body.data.works.draft).toBe(0)
-    expect(stats.body.data.labs.published).toBe(1)
-    expect(stats.body.data.writings.published).toBe(5)
+    const statusCount = (kind: string, status: string) =>
+      snapshotItems(kind).filter((item) => item.status === status).length
+
+    expect(stats.body.data.works.published).toBe(statusCount('project', 'published'))
+    expect(stats.body.data.works.draft).toBe(statusCount('project', 'draft'))
+    expect(stats.body.data.labs.published).toBe(statusCount('lab', 'published'))
+    expect(stats.body.data.writings.published).toBe(statusCount('writing', 'published'))
     expect(stats.body.data.messages.unread).toBeGreaterThanOrEqual(1)
-    expect(stats.body.data.experiences.total).toBe(6)
+    expect(stats.body.data.experiences.total).toBe(snapshotItems('experience').length)
   })
 
   it('exposes the same Knowledge Base version to Admin and marks it read-only', async () => {
@@ -325,7 +377,9 @@ describeWithDatabase('Public API (e2e)', () => {
     expect(meta.body.data.contentVersion).toMatch(/^[a-f0-9]{16}$/)
     expect(meta.body.data.mode).toBe('read-only')
     expect(meta.body.data.canonicalSource).toBe('ESON-Knowledge-Base/content')
-    expect(items.body.meta.total).toBe(10)
+    expect(items.body.meta.total).toBe(
+      SNAPSHOT.filter((doc) => doc.kind === 'writing').flatMap((doc) => doc.items).length,
+    )
     expect(items.body.data.every((item: { status: string }) => item.status === 'published')).toBe(true)
   })
 

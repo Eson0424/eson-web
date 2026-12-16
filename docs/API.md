@@ -49,7 +49,8 @@ http://localhost:3001/api/v1
 - Public 快照：`frontend/app/data/content.generated.ts`
 - Admin 快照：`backend/src/content/knowledge-content.generated.ts`
 
-Public 内容 API 只返回 `published + public`，并从 Public 快照读取：
+Public 内容 API 只返回 `published + public`，并从后端生成快照（`backend/src/content/knowledge-content.generated.ts`，
+与 Public 快照同版本）读取；Public 页面、sitemap 与结构化数据直接读取前端快照 `frontend/app/data/content.generated.ts`：
 
 ```text
 GET /api/v1/work
@@ -71,7 +72,12 @@ GET /api/v1/admin/knowledge-content/items/:kind/:id
 
 `meta` 返回 `contentVersion`、`generatedAt`、`sourceCommit`、`sourceDirty`、`schemaVersion` 和真实内容计数。`mode` 当前固定为 `read-only`；Admin 尚未具备安全的 Knowledge Base 写入通道。
 
-旧 `/api/v1/admin/works`、`/labs`、`/writings`、`/experiences` CRUD 端点保留用于迁移历史和兼容，但 Admin UI 不再使用其内容状态作为权威来源，且其变更不会进入 Public API。
+> **已下线（决策 D-1）**：旧 `/api/v1/admin/works`、`/labs`、`/writings`、`/experiences` 的全部 CRUD 端点（含 item 路由）
+> 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。原因：Public 内容以 Knowledge Base 生成快照为唯一事实源，
+> 旧 PostgreSQL CMS 写入不再有任何读取方。对应后端模块 `modules/admin/{work,lab,writing,experience}`、`modules/admin/shared`
+> 与前端旧 Admin 编辑页 / service / composable 一并删除。详见 §10.3–§10.7、§11.1、§12.3、§13.3、§21。
+>
+> 媒体库（`/admin/media`）不进入 Public 内容：Public 只读取生成快照，闭环需要外部 Knowledge Base 支持媒体引用，尚未实现（§16）。
 
 ---
 
@@ -100,7 +106,7 @@ API 必须遵循：
 - 将 password / passwordHash 返回给前端
 - 将内部异常直接暴露给客户端
 
-数据库型调用链（认证、消息、媒体和旧迁移 API）：
+数据库型调用链（认证、消息、媒体、Admin 参考数据与统计）：
 
 ```text
 Controller
@@ -208,20 +214,59 @@ Response：
     "user": {
       "id": "uuid",
       "email": "admin@example.com",
-      "role": "ADMIN"
+      "role": "ADMIN",
+      "name": "Eson"
     }
   },
   "meta": null
 }
 ```
 
+`expiresIn` 为 Access Token TTL（秒），来自 `JWT_ACCESS_TTL`（默认 900，必须为正整数）。
+
 Refresh Token 通过响应头下发，不进入响应体：
 
 ```http
-Set-Cookie: refresh_token=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth
+Set-Cookie: refresh_token=<token>; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=<JWT_REFRESH_TTL>
 ```
 
-`POST /api/v1/auth/refresh` 从 Cookie 读取 Refresh Token。
+Cookie 属性（`backend/src/common/utils/cookies.ts`，登录 / 刷新 / 登出完全一致）：
+
+```text
+HttpOnly   始终开启
+SameSite   Strict
+Path       /api/v1/auth（clearRefreshCookie 使用相同 path）
+Secure     仅 NODE_ENV=production 时下发（env.isProduction）
+Max-Age    JWT_REFRESH_TTL（默认 604800 秒，必须为正整数）
+```
+
+`POST /api/v1/auth/refresh` 从 Cookie 读取 Refresh Token：
+
+```text
+Cookie 缺失 / 值解码失败（非法百分号编码）→ 按未携带处理，返回 401 INVALID_TOKEN（不产生 500）
+验签失败 / payload.type !== 'refresh' / 用户不存在 / isActive=false → 401 INVALID_TOKEN
+成功 → 重新签发 access + refresh token，并再次下发 refresh cookie
+限流 30 次 / 15 分钟 / IP（@Throttle({ default: { limit: 30, ttl: 900_000 } })），超出返回 429 RATE_LIMITED
+```
+
+`POST /api/v1/auth/logout`：
+
+```text
+只清除 refresh cookie（clearRefreshCookie，Path=/api/v1/auth），返回 { "loggedOut": true }
+```
+
+> **登出限制（决策 D-8）**：未引入 token 撤销（没有 `tokenVersion` / 会话表 / denylist，也没有 Prisma migration）。
+> Access Token 是无状态 JWT，登出后仍然有效直到自然过期（默认 900 秒）；只有浏览器侧的 refresh cookie 被清除。
+
+Access Token 校验（`JwtAuthGuard` + `AdminRoleGuard`）：
+
+```text
+Authorization: Bearer 缺失 / 验签失败                → 401 UNAUTHORIZED
+payload.sub 或 payload.role 缺失或非字符串            → 401 UNAUTHORIZED（不再对缺失 role 的 token 默认授予 ADMIN）
+按 payload.sub 查询用户：不存在 / isActive=false /
+数据库 role 与 token 内 role 不一致                    → 401 UNAUTHORIZED
+AdminRoleGuard：request.user.role !== 'ADMIN'         → 403 FORBIDDEN
+```
 
 登录失败：
 
@@ -229,12 +274,24 @@ Set-Cookie: refresh_token=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/
 401 Unauthorized
 ```
 
-必须进行：
+错误码 `INVALID_CREDENTIALS`；用户不存在 / 已停用与密码错误返回相同错误码与文案，并对不存在 / 停用账号
+执行一次 dummy `argon2.verify` 以对齐响应耗时（避免时序枚举账号）。
 
-- 登录频率限制
-- 密码错误次数控制
-- 不泄露“用户不存在”还是“密码错误”
-- 日志记录异常登录行为
+已实现：
+
+- 登录限流 5 次 / 15 分钟 / IP
+- 不泄露“用户不存在”还是“密码错误”（含时序对齐）
+- 认证事件日志：登录成功 / 登录失败 / 刷新成功 / 刷新失败（只记录 userId 与结果，不记录密码 / token / cookie）
+
+未实现：账号级密码错误次数锁定（当前只有 IP 限流）。
+
+生产配置 fail-fast（`backend/src/config/env.ts`）：
+
+```text
+JWT_SECRET === JWT_REFRESH_SECRET → 启动失败（错误只含键名，不含 secret 值）
+PORT / JWT_ACCESS_TTL / JWT_REFRESH_TTL 必须为正整数，否则启动失败并给出键名
+LOG_LEVEL 必须属于 fatal|error|warn|info|debug|trace|silent，否则启动失败
+```
 
 ---
 
@@ -298,8 +355,13 @@ INVALID_TOKEN
 RESOURCE_PUBLISHED
 RESOURCE_ARCHIVED
 FILE_UPLOAD_ERROR
+SERVICE_UNAVAILABLE
 INTERNAL_ERROR
 ```
+
+`SERVICE_UNAVAILABLE` 用于依赖不可用的场景（健康检查数据库不可达），固定 HTTP 503。
+媒体存储失败（上传 / 删除）不使用该码，而是 `FILE_UPLOAD_ERROR` + HTTP 503 + `details[].reason`
+（`STORAGE_UNAVAILABLE` / `STORAGE_DELETE_FAILED`，见 §16）。
 
 禁止向 Public API 返回：
 
@@ -329,9 +391,34 @@ JWT secret
 | 403 | Forbidden |
 | 404 | Not Found |
 | 409 | Conflict |
-| 422 | Validation Error |
+| 413 | Payload Too Large（JSON / urlencoded body 超过 1mb，见 §29） |
+| 415 | Unsupported Media Type |
+| 422 | Validation Error（媒体上传链路） |
 | 429 | Too Many Requests |
 | 500 | Internal Server Error |
+| 503 | Service Unavailable（依赖不可用，见 §6） |
+
+未显式抛出 `AppError` 的 `HttpException` 由 `AllExceptionsFilter.statusToCode` 映射：
+
+```text
+400 / 413 / 415 / 422 → VALIDATION_ERROR
+401                    → UNAUTHORIZED
+403                    → FORBIDDEN
+404                    → NOT_FOUND
+409                    → CONFLICT
+429                    → RATE_LIMITED
+503                    → SERVICE_UNAVAILABLE
+其它                    → INTERNAL_ERROR
+```
+
+Prisma 错误全局映射（响应不包含 Prisma 原始信息）：
+
+```text
+P2002（唯一约束）  → 409 CONFLICT
+P2003（外键不存在）→ 409 CONFLICT
+P2025（记录不存在）→ 404 NOT_FOUND
+其它               → 500 INTERNAL_ERROR
+```
 
 ---
 
@@ -433,6 +520,8 @@ GET /work/:slug
 
 ## Admin
 
+> **已下线（决策 D-1）**：以下端点已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+
 ```text
 GET    /api/v1/admin/works
 GET    /api/v1/admin/works/:id
@@ -441,15 +530,18 @@ PATCH  /api/v1/admin/works/:id
 DELETE /api/v1/admin/works/:id
 ```
 
-Admin Work 还依赖以下只读参考数据接口：
+原因：Public 内容以 Knowledge Base 生成快照为唯一事实源，旧 PostgreSQL CMS 写入不再有任何读取方。
+Admin 侧的内容浏览统一使用 `/api/v1/admin/knowledge-content/*`（§1.1），页面入口为 `/admin/content-source`。
+后端 `modules/admin/work`、`modules/admin/shared` 与前端 `/admin/work/**` 编辑页、service、composable 均已删除。
+
+仍然存在的 Admin 只读参考数据接口（见 §10.8）：
 
 ```text
 GET /api/v1/admin/categories
 GET /api/v1/admin/tags
 GET /api/v1/admin/media
+GET /api/v1/admin/stats
 ```
-
-> 命名提醒：Backend API 使用复数资源名 `/api/v1/admin/works`；Frontend Admin 路由是单数的 `/admin/work`。两者不是同一个地址，禁止混用。
 
 ---
 
@@ -477,11 +569,30 @@ Example：
 GET /api/v1/work?locale=zh-CN&featured=true&page=1&pageSize=6
 ```
 
-Public API 只能返回：
+Public API 只返回快照中同时满足以下条件的记录（`KnowledgeContentService.isPublic`）：
 
 ```text
-status = PUBLISHED
-published_at IS NOT NULL
+status === 'published'
+visibility === 'public'
+```
+
+locale 回退（列表与详情使用同一规则）：
+
+```text
+同一 id：目标语言且 public 的记录优先；否则回退 zh-CN 且 public 的记录；两者都不 public → 整条不出现
+```
+
+`category` / `tag` 必须是 ASCII slug（DTO `@Matches(^[a-z0-9]+(?:-[a-z0-9]+)*$)`，非法值 → `400 VALIDATION_ERROR`）。
+匹配时对快照记录的分类 / 标签（含同一内容的其它语言变体）做 slugify 比对，因此 `?category=platform`
+在 `zh-CN`（显示名「平台」）与 `en-US`（显示名 `Platform`）下都能命中。slug 来源见 §14 / §15。
+
+`sort` 白名单：`createdAt | updatedAt | publishedAt | sortOrder`，`order`：`asc | desc`（非法值 → `400 VALIDATION_ERROR`）。
+
+```text
+Work / Lab 默认 sort = sortOrder，order = asc
+Writing    默认 sort = publishedAt，order = desc
+createdAt 排序在快照缺失 createdAt 时回退到 updatedAt
+所有排序都带稳定 id tie-break
 ```
 
 ---
@@ -498,348 +609,104 @@ Example：
 GET /api/v1/work/eson-web
 ```
 
-返回：
+返回（`KnowledgeContentService.toPublicDetail('project', …)`，字段全部来自后端生成快照）：
 
 ```json
 {
   "success": true,
   "data": {
-    "id": "uuid",
+    "id": "eson-web",
     "slug": "eson-web",
-    "title": "Eson_web",
-    "subtitle": "Personal Engineering Website",
-    "summary": "...",
-    "content": "...",
+    "locale": "zh-CN",
+    "localeFallback": false,
     "featured": true,
-    "cover": {},
-    "gallery": [
-      {
-        "id": "media-uuid",
-        "caption": null,
-        "sortOrder": 0,
-        "media": {
-          "url": "https://...",
-          "alt": "...",
-          "width": 1600,
-          "height": 900
-        }
-      }
-    ],
-    "categories": [],
-    "tags": [],
+    "subtitle": "Personal Engineering Website",
+    "cover": { "src": "https://...", "alt": "..." },
+    "publishedAt": "2026-09-01T00:00:00Z",
+    "title": "Eson_web",
+    "summary": "...",
+    "year": "2026",
+    "categories": ["平台"],
+    "tags": ["Nuxt"],
+    "startDate": "2026-01-01",
+    "endDate": null,
     "githubUrl": "...",
     "demoUrl": "...",
     "projectUrl": "...",
-    "startDate": "2026-01-01",
-    "endDate": null,
-    "publishedAt": "2026-09-01T00:00:00Z"
-  }
+    "content": "...",
+    "seoTitle": "...",
+    "seoDescription": "...",
+    "gallery": [],
+    "projectStatus": "..."
+  },
+  "meta": null
 }
+```
+
+```text
+id / slug 来自快照（不是数据库 UUID）
+locale 为请求语言；localeFallback 表示实际返回的是 zh-CN 回退记录
+categories / tags 为显示名数组（字符串），不是 { id, slug, name } 对象
+  Work / Lab 的 tags 取自快照 technologies；Writing 的 categories 会额外并入单值 category
+cover 为后端快照对象原样透出（src / alt，可能带 kind / tone / label / caption），快照无 cover 时为 null
+content 缺失时为 null；其余可选文本字段缺失时为 undefined（JSON 中不输出）
+projectStatus 仅 project / lab 返回
+Experience 的 detail 与 summary 完全一致（不追加 content / gallery / seo*）
+不存在 / 非 public → 404 NOT_FOUND
 ```
 
 `gallery` 规则：
 
 ```text
-仅在 detail（/:slug）返回；list 不返回 gallery（避免响应膨胀）
-顺序 = work_media.sort_order ASC（backend authoritative，frontend 不再排序）
-cover 可以同时出现在 gallery 中（不自动去重）
-caption 未填写时为 null（不生成、不用 title 伪造）
-只暴露公开字段（url / alt / width / height），不含 storageKey 或文件系统路径
-无 gallery 时返回 []
+仅在 detail（/:slug）返回；list 不返回 gallery 字段
+当前实现恒为 []（toPublicDetail 硬编码），不存在 work_media 排序语义
+Public 页面不消费该字段：gallery 直接读取前端生成快照（见 §16.7）
 ```
 
 ---
 
 ## 10.3 Admin Work List
 
-```http
-GET /api/v1/admin/works
-Authorization: Bearer <access token>
-```
-
-Authentication / Authorization：
-
-```text
-JwtAuthGuard  → 缺失或非法 Access Token → 401 UNAUTHORIZED
-AdminRoleGuard → token 合法但 role != ADMIN → 403 FORBIDDEN
-```
-
-Query：
-
-```text
-page         默认 1，最小 1
-pageSize     默认 12，最大 100
-status       DRAFT | PUBLISHED | ARCHIVED
-featured     true | false
-search       最大 100 字符；匹配 slug 或任意翻译标题（大小写不敏感）
-category     Category slug（小写 url-safe）
-tag          Tag slug（小写 url-safe）
-locale       zh-CN | en-US（默认 zh-CN，只影响展示名选择，不影响数据集合）
-sort         createdAt | updatedAt | publishedAt | sortOrder
-order        asc | desc
-```
-
-Filtering / Sorting 规则：
-
-```text
-Admin List 不做 published-only 过滤：不带 status 时返回全部状态（DRAFT / PUBLISHED / ARCHIVED）
-sort 与 order 都不传 → 默认 updatedAt desc
-只传其中一个 → 走排序白名单：非法字段回退 sortOrder，非法方向回退 asc
-sort 与 order 只要传了非白名单值 → 400 VALIDATION_ERROR（DTO 层拦截）
-分页统一使用 page / pageSize，禁止 limit
-```
-
-Response：
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "uuid",
-      "slug": "eson-web",
-      "status": "PUBLISHED",
-      "featured": true,
-      "title": "Eson_web",
-      "locale": "zh-CN",
-      "translationStatus": { "zh-CN": true, "en-US": false },
-      "missingLocales": ["en-US"],
-      "categories": [{ "id": "uuid", "slug": "platform", "name": "平台" }],
-      "tags": [{ "id": "uuid", "slug": "nuxt", "name": "Nuxt" }],
-      "publishedAt": "2026-06-21T00:00:00.000Z",
-      "createdAt": "2026-06-21T00:00:00.000Z",
-      "updatedAt": "2026-06-21T00:00:00.000Z"
-    }
-  ],
-  "meta": { "page": 1, "pageSize": 12, "total": 6, "totalPages": 1 }
-}
-```
-
-说明：
-
-```text
-title / categories[].name / tags[].name 按 locale 选择，缺失时回退 zh-CN，再回退 slug
-translationStatus + missingLocales 用于 Admin 明确显示 “Translation Missing”
-totalPages = 0 表示结果集为空
-```
-
-Errors：`400 VALIDATION_ERROR`、`401 UNAUTHORIZED`、`403 FORBIDDEN`、`500 INTERNAL_ERROR`。
+> **已下线（决策 D-1）**：`GET /api/v1/admin/works` 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 原实现（分页 / 状态 / 搜索 / 分类 / 标签 / 排序）连同 `modules/admin/work` 一并删除，
+> 原因：Public 内容以 Knowledge Base 生成快照为唯一事实源。
+> Admin 侧的内容列表请使用 `GET /api/v1/admin/knowledge-content/items`（§1.1）。
 
 ---
 
 ## 10.4 Admin Work Detail
 
-```http
-GET /api/v1/admin/works/:id
-Authorization: Bearer <access token>
-```
-
-`:id` 必须是 UUID；非 UUID → `400 VALIDATION_ERROR`；不存在 → `404 NOT_FOUND`。
-
-Response（包含全部 translations 与关系 ID，供编辑表单回填）：
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "uuid",
-    "slug": "eson-web",
-    "status": "PUBLISHED",
-    "featured": true,
-    "sortOrder": 1,
-    "coverMediaId": "uuid",
-    "cover": { "url": "https://...", "alt": "", "width": 1600, "height": 900 },
-    "githubUrl": "https://github.com/...",
-    "demoUrl": null,
-    "projectUrl": null,
-    "startDate": "2026-01-01",
-    "endDate": null,
-    "publishedAt": "2026-06-21T00:00:00.000Z",
-    "createdAt": "2026-06-21T00:00:00.000Z",
-    "updatedAt": "2026-06-21T00:00:00.000Z",
-    "translations": [
-      {
-        "locale": "zh-CN",
-        "title": "Eson_web",
-        "subtitle": null,
-        "summary": "...",
-        "content": "...",
-        "seoTitle": null,
-        "seoDescription": null
-      }
-    ],
-    "categoryIds": ["uuid"],
-    "tagIds": ["uuid"],
-    "mediaIds": ["uuid"]
-  },
-  "meta": null
-}
-```
-
-说明：
-
-```text
-translations 为数组，未创建的 locale 不会出现（Admin 据此显示缺失）
-categoryIds / tagIds / mediaIds 是 join 表的 ID 列表，供编辑表单回填
-cover 与 coverMediaId 同时返回，cover 为可选媒体对象
-日期时间统一 ISO 8601 UTC；startDate / endDate 为 YYYY-MM-DD
-```
+> **已下线（决策 D-1）**：`GET /api/v1/admin/works/:id` 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> Admin 侧的只读内容详情请使用 `GET /api/v1/admin/knowledge-content/items/:kind/:id`（§1.1）。
 
 ---
 
 ## 10.5 Admin Work Create
 
-```http
-POST /api/v1/admin/works
-Authorization: Bearer <access token>
-Content-Type: application/json
-```
-
-Request Body：
-
-```json
-{
-  "slug": "eson-web",
-  "status": "DRAFT",
-  "featured": false,
-  "sortOrder": 0,
-  "coverMediaId": null,
-  "githubUrl": null,
-  "demoUrl": null,
-  "projectUrl": null,
-  "startDate": null,
-  "endDate": null,
-  "publishedAt": null,
-  "translations": [
-    {
-      "locale": "zh-CN",
-      "title": "Eson_web",
-      "subtitle": null,
-      "summary": "...",
-      "content": "...",
-      "seoTitle": null,
-      "seoDescription": null
-    }
-  ],
-  "categoryIds": ["uuid"],
-  "tagIds": ["uuid"],
-  "mediaIds": ["uuid"]
-}
-```
-
-Validation：
-
-```text
-slug          必填；^[a-z0-9]+(?:-[a-z0-9]+)*$；最长 120
-status        必填；DRAFT | PUBLISHED | ARCHIVED
-featured      可选；boolean，默认 false
-sortOrder     可选；int，默认 0
-coverMediaId  可选；UUID | null
-githubUrl / demoUrl / projectUrl  可选；必须 http(s)://，最长 500
-startDate / endDate / publishedAt 可选；ISO date string
-translations  必填；至少 1 条；locale 只能是 zh-CN | en-US；title 必填且最长 200
-categoryIds / tagIds / mediaIds    可选；UUID 数组，元素不可重复
-```
-
-Status / publishedAt 行为：
-
-```text
-status = PUBLISHED 且未提供 publishedAt → 后端写入当前 UTC 时间
-status = PUBLISHED 且提供 publishedAt   → 使用提供的时间
-status = DRAFT | ARCHIVED               → 不会凭空生成 publishedAt（保持 null）
-```
-
-Transaction 行为：`work` + `translations` + 关系（`work_categories` / `work_tags` / `work_media`）在同一事务内写入，任一步失败整体回滚。
-
-Response：`201 Created`，`data` 结构同 [10.4 Admin Work Detail](#104-admin-work-detail)。
-
-Errors：
-
-```text
-400 VALIDATION_ERROR  DTO 校验失败（含非法 slug / status / UUID / locale）
-401 UNAUTHORIZED      未认证
-403 FORBIDDEN         非 ADMIN
-409 CONFLICT          slug 已存在（P2002）或引用的 category / tag / media 不存在（P2003）
-```
+> **已下线（决策 D-1）**：`POST /api/v1/admin/works` 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> Admin 尚未具备安全的 Knowledge Base 写入通道，因此不存在任何内容创建端点（`/api/v1/admin/knowledge-content/*` 为 `read-only`）。
 
 ---
 
 ## 10.6 Admin Work Update
 
-```http
-PATCH /api/v1/admin/works/:id
-Authorization: Bearer <access token>
-Content-Type: application/json
-```
-
-Request Body：所有字段可选（Partial），语义与 Create 相同。
-
-```json
-{
-  "status": "PUBLISHED",
-  "featured": true,
-  "translations": [{ "locale": "en-US", "title": "Eson_web" }]
-}
-```
-
-行为规则：
-
-```text
-基础字段：只更新传入的字段（未传字段保持原值）
-translations：按 (workId, locale) upsert；只处理传入的 locale，未传入的翻译保持原样
-关系字段：替换语义（replace）
-  - categoryIds / tagIds / mediaIds 传入数组 → 先清空该关系再写入新集合
-  - 传入 [] → 清空关系
-  - 不传 → 保持原关系不变
-mediaIds 顺序会写入 work_media.sortOrder（0 开始），用于 Gallery 排序
-status 变更时 publishedAt 由后端保证一致：
-  - 改为 PUBLISHED 且无 publishedAt → 补当前 UTC
-  - 改为 PUBLISHED 且提交 publishedAt → 使用提交值
-  - 改为 DRAFT | ARCHIVED → 保留原 publishedAt，不伪造新时间
-```
-
-Response：`200 OK`，`data` 结构同 [10.4 Admin Work Detail](#104-admin-work-detail)。
-
-Errors：同 [10.5 Admin Work Create](#105-admin-work-create)，其中 `409 CONFLICT` 也表示 slug 冲突；冲突时原数据不会被破坏。
+> **已下线（决策 D-1）**：`PATCH /api/v1/admin/works/:id` 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 随旧 CRUD 一并移除的还有 `resolveUpdatedPublishedAt` 与翻译数组校验（`@ArrayMinSize(1)` / 重复 locale），
+> 这些规则不再适用于任何现有端点。
 
 ---
 
 ## 10.7 Admin Work Delete
 
-```http
-DELETE /api/v1/admin/works/:id
-Authorization: Bearer <access token>
-```
-
-Response：
-
-```json
-{
-  "success": true,
-  "data": { "id": "uuid", "deleted": true },
-  "meta": null
-}
-```
-
-Transaction 行为：
-
-```text
-同一事务内按顺序删除：
-1. work_translations
-2. work_categories
-3. work_tags
-4. work_media
-5. works
-Category / Tag / Media 本体不会被删除
-```
-
-Errors：`400 VALIDATION_ERROR`（非 UUID）、`401 UNAUTHORIZED`、`403 FORBIDDEN`、`404 NOT_FOUND`。
+> **已下线（决策 D-1）**：`DELETE /api/v1/admin/works/:id` 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 内容删除只能通过外部 `ESON-Knowledge-Base` 修改后重新生成快照完成。
 
 ---
 
 ## 10.8 Admin Reference Data & Statistics
 
-Work 编辑表单需要的只读参考数据，以及 Dashboard 统计。全部要求 `Authorization: Bearer <access token>` + `ADMIN` role。
+Admin 只读参考数据与 Dashboard 统计。全部要求 `Authorization: Bearer <access token>` + `ADMIN` role
+（`JwtAuthGuard + AdminRoleGuard`）。
 
 ```http
 GET /api/v1/admin/categories
@@ -848,7 +715,7 @@ GET /api/v1/admin/media
 GET /api/v1/admin/stats
 ```
 
-`GET /api/v1/admin/categories`：
+`GET /api/v1/admin/categories`（`AdminReferenceController` → `AdminReferenceService`）：
 
 ```json
 {
@@ -860,9 +727,18 @@ GET /api/v1/admin/stats
 }
 ```
 
-`GET /api/v1/admin/tags`：结构同上（name 取 zh-CN，缺失时回退第一条翻译，再回退 slug）。
+`GET /api/v1/admin/tags`：结构同上。
 
-`GET /api/v1/admin/media`：
+```text
+Prisma 访问已从 Controller 下沉到 AdminReferenceService（Controller 只负责 HTTP 与 guard）
+数据源仍是旧 PostgreSQL categories / category_translations、tags / tag_translations 表（不是 Knowledge Base 快照）
+name 取 zh-CN，缺失时回退第一条翻译，再回退 slug
+translationStatus 标记 zh-CN / en-US 翻译是否存在
+categories 按 sortOrder ASC → slug ASC；tags 按 slug ASC
+只读：不存在 create / update / delete / detail 端点
+```
+
+`GET /api/v1/admin/media`：分页列表，字段与 `meta` 结构见 [16.2 Media List](#162-media-list)。
 
 ```json
 {
@@ -872,19 +748,25 @@ GET /api/v1/admin/stats
       "id": "uuid",
       "url": "https://...",
       "filename": "placeholder-1.webp",
+      "originalFilename": "placeholder-1.webp",
       "mimeType": "image/webp",
+      "size": 12345,
       "width": 1600,
       "height": 900,
       "alt": "",
-      "createdAt": "2026-06-21T00:00:00.000Z"
+      "provider": "local",
+      "createdAt": "2026-06-21T00:00:00.000Z",
+      "updatedAt": "2026-06-21T00:00:00.000Z"
     }
   ],
-  "meta": null
+  "meta": { "page": 1, "pageSize": 100, "total": 1, "totalPages": 1 }
 }
 ```
 
 ```text
-Media 为只读列表（Phase 4-F 才实现上传）；无分页参数，按 createdAt desc 返回最多 100 条
+分页参数 page / pageSize（pageSize 默认 100，最大 100，超出即 VALIDATION_ERROR）
+排序固定 createdAt DESC（不提供 sort / order 参数）
+上传 / 更新 / 删除见 §16.1 / §16.3 / §16.4
 ```
 
 `GET /api/v1/admin/stats`（真实计数，不做估算）：
@@ -897,11 +779,22 @@ Media 为只读列表（Phase 4-F 才实现上传）；无分页参数，按 cre
     "labs": { "published": 0, "draft": 0, "archived": 0 },
     "writings": { "published": 0, "draft": 0, "archived": 0 },
     "experiences": { "total": 0 },
+    "services": { "published": 0, "draft": 0, "archived": 0 },
+    "profile": { "published": 0, "draft": 0, "archived": 0 },
+    "technology": 0,
     "messages": { "unread": 0, "total": 0 },
     "media": { "total": 0 }
   },
   "meta": null
 }
+```
+
+```text
+works / labs / writings / services / profile 为 { published, draft, archived } 计数
+experiences 为 { total }（Experience 没有状态列）
+technology 为数字（technology 记录总数）
+内容计数来自 Knowledge Base 快照的 zh-CN 记录（project / lab / writing / service / profile / technology / experience）
+messages / media 计数来自 PostgreSQL
 ```
 
 Errors：`401 UNAUTHORIZED`、`403 FORBIDDEN`、`500 INTERNAL_ERROR`。
@@ -919,6 +812,8 @@ GET /lab/:slug
 
 ## Admin
 
+> **已下线（决策 D-1）**：以下端点已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+
 ```text
 GET    /api/v1/admin/labs
 GET    /api/v1/admin/labs/:id
@@ -927,16 +822,12 @@ PATCH  /api/v1/admin/labs/:id
 DELETE /api/v1/admin/labs/:id
 ```
 
-> 与 Work 相同：Backend API 使用复数资源名 `/api/v1/admin/labs`，Frontend Admin 路由是 `/admin/lab`。
-> Lab 复用 Work 的 categories / tags / media 只读参考接口（见 §10.8）。
+原因同 §10：Public 内容以 Knowledge Base 生成快照为唯一事实源；后端 `modules/admin/lab` 与前端 `/admin/lab/**` 已删除。
+Admin 侧只读参考数据接口（categories / tags / media）见 §10.8。
 
-Public Lab 同样只返回：
+Public Lab 同样只返回快照中 `status === 'published'` 且 `visibility === 'public'` 的记录（回退规则见 §10.1）。
 
-```text
-PUBLISHED
-```
-
-Public Lab detail（`GET /lab/:slug`）与 Work 一致，额外返回 `gallery`（结构见 §10.2 的 `gallery` 规则）；
+Public Lab detail（`GET /lab/:slug`）与 Work 一致，额外返回 `gallery`（当前恒为 `[]`，见 §16.7）；
 Lab list 不返回 gallery。
 
 支持：
@@ -967,89 +858,11 @@ Lab
 
 ## 11.1 Admin Lab API
 
-Lab Admin API 由 `JwtAuthGuard + AdminRoleGuard` 保护，请求/响应结构与 Work 一致（§10.3–§10.7），
-差别只在于资源路径与 Lab 的字段集合。
-
-```text
-GET    /api/v1/admin/labs            分页 / 状态 / 精选 / 搜索 / 排序 / 分类 / 标签
-GET    /api/v1/admin/labs/:id        详情（全部 translations + 关系 ID）
-POST   /api/v1/admin/labs            创建（事务：lab + translations + relations）
-PATCH  /api/v1/admin/labs/:id        更新（部分字段；slug 冲突 → CONFLICT）
-DELETE /api/v1/admin/labs/:id        删除（事务：翻译 + join 记录 + lab 本体）
-```
-
-Query 参数与 Work 完全相同：
-
-```text
-page          默认 1
-pageSize      默认 12，最大 100
-status        DRAFT | PUBLISHED | ARCHIVED
-featured      true | false
-search        匹配 slug 或翻译标题（大小写不敏感，最长 100）
-category      Category slug
-tag           Tag slug
-locale        zh-CN | en-US（只影响展示名选择）
-sort          createdAt | updatedAt | publishedAt | sortOrder
-order         asc | desc
-```
-
-Lab 与 Work 的字段差异：
-
-```text
-labs 表没有 start_date / end_date
-→ CreateLabDto / UpdateLabDto 不接受 startDate / endDate
-→ Admin Lab 详情响应不包含 startDate / endDate
-其余字段与 Work 相同：
-  slug, status, featured, sortOrder, coverMediaId,
-  githubUrl, demoUrl, projectUrl, publishedAt,
-  translations[], categoryIds[], tagIds[], mediaIds[]
-```
-
-Request Body（创建）：
-
-```json
-{
-  "slug": "agent-workflow-prototype",
-  "status": "DRAFT",
-  "featured": false,
-  "sortOrder": 0,
-  "coverMediaId": null,
-  "githubUrl": null,
-  "demoUrl": null,
-  "projectUrl": null,
-  "publishedAt": null,
-  "translations": [
-    {
-      "locale": "zh-CN",
-      "title": "Agent Workflow 原型",
-      "subtitle": null,
-      "summary": "...",
-      "content": "...",
-      "seoTitle": null,
-      "seoDescription": null
-    }
-  ],
-  "categoryIds": [],
-  "tagIds": [],
-  "mediaIds": []
-}
-```
-
-行为规则（与 Work 一致）：
-
-```text
-status = PUBLISHED 且未提供 publishedAt → 后端写入当前 UTC
-status = DRAFT | ARCHIVED              → 不凭空生成 publishedAt
-translations                          → 按 (labId, locale) upsert；未传入的 locale 保持原样
-categoryIds / tagIds / mediaIds       → 替换语义（不传 = 保持，[] = 清空）
-mediaIds 顺序写入 lab_media.sort_order
-删除只清理 lab_translations / lab_categories / lab_tags / lab_media 与 lab 本体
-Category / Tag / Media 本体不会被删除
-```
-
-Errors：`400 VALIDATION_ERROR`、`401 UNAUTHORIZED`、`403 FORBIDDEN`、`404 NOT_FOUND`、`409 CONFLICT`（slug 冲突 P2002 / 引用不存在 P2003）、`500 INTERNAL_ERROR`。
-
-Lab 列表与详情的响应形状与 §10.3 / §10.4 相同（`meta` 为分页信息，详情 `meta: null`）。
+> **已下线（决策 D-1）**：`/api/v1/admin/labs` 的全部 CRUD 端点（list / detail / create / update / delete）
+> 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 后端 `modules/admin/lab`、`modules/admin/shared`（含 `content-write.ts`、`create-content.dto.ts`）
+> 与前端 `/admin/lab/**` 编辑页、service、composable 均已删除。
+> Admin 侧的只读内容浏览请使用 `/api/v1/admin/knowledge-content/*`（§1.1）。
 
 ---
 
@@ -1064,6 +877,8 @@ GET /writing/:slug
 
 ## Admin
 
+> **已下线（决策 D-1）**：以下端点已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+
 ```text
 GET    /api/v1/admin/writings
 GET    /api/v1/admin/writings/:id
@@ -1072,8 +887,8 @@ PATCH  /api/v1/admin/writings/:id
 DELETE /api/v1/admin/writings/:id
 ```
 
-> Backend API 使用复数资源名 `/api/v1/admin/writings`；Frontend Admin 路由是 `/admin/writing`。
-> Writing 复用 Work / Lab 的 categories / tags / media 只读参考接口（见 §10.8）。
+原因同 §10：Public 内容以 Knowledge Base 生成快照为唯一事实源；后端 `modules/admin/writing` 与前端 `/admin/writing/**` 已删除。
+Admin 侧只读参考数据接口（categories / tags / media）见 §10.8。
 
 ---
 
@@ -1095,12 +910,13 @@ featured
 sort
 ```
 
-支持：
+支持（`sort` 白名单 + `order`，非法值 → `400 VALIDATION_ERROR`）：
 
 ```text
-publishedAt DESC
-publishedAt ASC
-createdAt DESC
+publishedAt DESC / ASC
+createdAt   DESC / ASC
+updatedAt   DESC / ASC
+sortOrder   DESC / ASC
 ```
 
 默认：
@@ -1108,6 +924,8 @@ createdAt DESC
 ```text
 publishedAt DESC
 ```
+
+可见性、locale 回退、category / tag slug 过滤规则与 §10.1 完全一致。
 
 ---
 
@@ -1117,104 +935,56 @@ publishedAt DESC
 GET /api/v1/writing/:slug
 ```
 
-返回：
+返回（`KnowledgeContentService.toPublicDetail('writing', …)`，字段全部来自后端生成快照）：
 
 ```json
 {
   "success": true,
   "data": {
-    "id": "uuid",
+    "id": "building-ai-agent",
     "slug": "building-ai-agent",
-    "title": "Building AI Agents",
+    "locale": "zh-CN",
+    "localeFallback": false,
+    "featured": false,
     "subtitle": "...",
+    "cover": { "src": "https://...", "alt": "..." },
+    "publishedAt": "2026-09-01T00:00:00Z",
+    "title": "Building AI Agents",
     "excerpt": "...",
-    "content": "...",
     "readingTime": 8,
-    "author": {},
-    "categories": [],
-    "tags": [],
-    "cover": {},
-    "publishedAt": "2026-09-01T00:00:00Z"
+    "author": null,
+    "categories": ["工程"],
+    "tags": ["Agent"],
+    "content": "...",
+    "seoTitle": "...",
+    "seoDescription": "...",
+    "gallery": []
   },
   "meta": null
 }
+```
+
+```text
+id / slug 来自快照（不是数据库 UUID）
+author 恒为 null（快照没有作者字段）
+readingTime 由后端按 content 估算
+categories / tags 为显示名数组（字符串）
+cover 为快照对象原样透出，缺失时为 null
+content 缺失时为 null；其余可选文本字段缺失时为 undefined（JSON 中不输出）
+gallery 恒为 []（见 §16.7）；不存在 / 非 public → 404 NOT_FOUND
 ```
 
 ---
 
 ## 12.3 Admin Writing API
 
-> 旧 Admin Writing CRUD 仅保留迁移兼容。Admin 的文章浏览与状态读取使用
-> `/api/v1/admin/knowledge-content/*`，页面入口为 `/admin/content-source`。
-
-Writing Admin API 由 `JwtAuthGuard + AdminRoleGuard` 保护，请求/响应结构与 Work / Lab 一致（§10.3–§10.7、§11.1），
-差别只在资源路径与 Writing 自己的字段集合。
-
-```text
-GET    /api/v1/admin/writings            分页 / 状态 / 精选 / 搜索 / 排序 / 分类 / 标签
-GET    /api/v1/admin/writings/:id        详情（全部 translations + 关系 ID）
-POST   /api/v1/admin/writings            创建（事务：writing + translations + relations）
-PATCH  /api/v1/admin/writings/:id        更新（部分字段；slug 冲突 → CONFLICT）
-DELETE /api/v1/admin/writings/:id        删除（事务：翻译 + join 记录 + 文章本体）
-```
-
-Query 参数与 Work / Lab 相同（`page` / `pageSize` / `status` / `featured` / `search` / `category` / `tag` / `locale` / `sort` / `order`）。
-
-Writing 的字段差异（DATABASE §12）：
-
-```text
-writings 没有 github / demo / project 链接，也没有 start / end date
-writing_translations 的摘要列是 excerpt（work / lab 用 summary）
-→ CreateWritingDto / UpdateWritingDto 不接受 githubUrl / demoUrl / projectUrl / startDate / endDate
-→ 翻译对象只接受 excerpt，不接受 summary（ValidationPipe forbidNonWhitelisted → 400）
-→ Admin 详情响应不包含上述字段，translations[] 只包含 excerpt
-```
-
-Request Body（创建）：
-
-```json
-{
-  "slug": "notes-on-agent-workflows",
-  "status": "DRAFT",
-  "featured": false,
-  "sortOrder": 0,
-  "coverMediaId": null,
-  "publishedAt": null,
-  "translations": [
-    {
-      "locale": "zh-CN",
-      "title": "Agent Workflow 笔记",
-      "subtitle": null,
-      "excerpt": "摘要",
-      "content": "# Heading\n\n- item\n\n```js\nconst hello = \"world\"\n```",
-      "seoTitle": null,
-      "seoDescription": null
-    }
-  ],
-  "categoryIds": [],
-  "tagIds": [],
-  "mediaIds": []
-}
-```
-
-Markdown 行为：
-
-```text
-content 按原样写入数据库、按原样返回（不做 trim / 转义 / 解析）
-Public Writing Detail 再按 Markdown 语义渲染
-→ # / ## / ### 标题、- 列表、``` 代码块、**加粗** / *斜体* / `行内代码`
-```
-
-行为规则与错误码与 Work / Lab 相同：
-
-```text
-status = PUBLISHED 且未提供 publishedAt → 后端写入当前 UTC
-status = DRAFT | ARCHIVED              → 不凭空生成 publishedAt
-translations                          → 按 (writingId, locale) upsert
-categoryIds / tagIds / mediaIds       → 替换语义（不传 = 保持，[] = 清空）
-400 VALIDATION_ERROR / 401 UNAUTHORIZED / 403 FORBIDDEN / 404 NOT_FOUND /
-409 CONFLICT（slug P2002 或引用不存在 P2003）/ 500 INTERNAL_ERROR
-```
+> **已下线（决策 D-1）**：`/api/v1/admin/writings` 的全部 CRUD 端点（list / detail / create / update / delete）
+> 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 后端 `modules/admin/writing`、`modules/admin/shared` 与前端 `/admin/writing/**` 编辑页、service、composable 均已删除。
+> Admin 的文章浏览与状态读取使用 `/api/v1/admin/knowledge-content/*`（§1.1），页面入口为 `/admin/content-source`。
+>
+> Public Writing 的 Markdown 内容按原样来自生成快照，由前端按 Markdown 语义渲染
+> （`#` / `##` / `###` 标题、`-` 列表、``` 代码块、`**加粗**` / `*斜体*` / `` `行内代码` ``）。
 
 ---
 
@@ -1228,6 +998,8 @@ GET /experience
 
 ## Admin
 
+> **已下线（决策 D-1）**：以下端点已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+
 ```text
 GET    /api/v1/admin/experiences
 GET    /api/v1/admin/experiences/:id
@@ -1236,17 +1008,21 @@ PATCH  /api/v1/admin/experiences/:id
 DELETE /api/v1/admin/experiences/:id
 ```
 
-排序（Public 与 Admin 默认一致）：
+原因同 §10：Public 内容以 Knowledge Base 生成快照为唯一事实源；后端 `modules/admin/experience` 与前端 `/admin/experience/**` 已删除。
+
+Public 排序（`ExperienceQueryDto` 不接受 `sort` / `order`，由 Controller 固定为 `sortOrder ASC` + 稳定 `id` tie-break）：
 
 ```text
 sortOrder ASC
-startDate DESC
-createdAt DESC
+id ASC（tie-break）
 ```
 
 ---
 
 ## 13.1 Experience 数据模型与字段事实来源
+
+> 下列 PostgreSQL 模型说明保留用于数据库参考（DATABASE §20–22）。Public API 与 Public 页面已不再读取这些表，
+> 改由 Knowledge Base 生成快照提供（§1.1）；`experiences` / `experience_translations` 表当前没有写入方。
 
 Experience 与 Work / Lab / Writing 的模型差异必须在实现前明确（DATABASE §20–22）：
 
@@ -1273,128 +1049,30 @@ experiences.company / experiences.role 在本阶段保持 NULL，不由 Admin �
 
 ---
 
-## 13.2 Public Experience 可见性（发布规则的明确例外）
+## 13.2 Public Experience 可见性
 
-其它内容类型的 Public API 只返回 `status = PUBLISHED` 且 `published_at IS NOT NULL` 的数据。
-
-Experience 是**明确的例外**：
+Public Experience 与其它内容类型使用**同一套快照可见性规则**（`KnowledgeContentService.isPublic`）：
 
 ```text
-experiences 没有 status / published_at 列
-→ 所有已存在的 Experience 都可以被 Public API 读取
-→ 没有草稿 / 归档状态，删除是唯一的下线方式
+status === 'published' 且 visibility === 'public'
+同一 id：目标语言且 public 优先，否则回退 zh-CN 且 public；两者都不 public → 整条不出现
 ```
 
-因此 Public Experience 列表不带任何发布状态过滤，这是数据模型决定的，不是遗漏。
+```text
+快照中的 experience 记录带有 status / visibility 字段，因此不再存在「所有 Experience 都可读」的例外
+Public Experience 列表项字段：id / role / company / employmentType / location / startDate / endDate /
+                            isCurrent / summary / content(null) / locale / localeFallback
+```
 
 ---
 
 ## 13.3 Admin Experience API
 
-由 `JwtAuthGuard + AdminRoleGuard` 保护，统一 envelope 与错误码（§10.3–§10.7 同规范）。
-
-```text
-GET    /api/v1/admin/experiences        分页 / 搜索 / 排序 / locale
-GET    /api/v1/admin/experiences/:id    详情（全部 translations）
-POST   /api/v1/admin/experiences        创建（事务：experience + translations）
-PATCH  /api/v1/admin/experiences/:id    更新（事务：字段合并 + translations upsert）
-DELETE /api/v1/admin/experiences/:id    删除（事务：translations + experience）
-```
-
-Query：
-
-```text
-page        默认 1
-pageSize    默认 12，最大 100
-search      匹配 role_name / company_name / location（大小写不敏感，最长 100）
-sort        createdAt | updatedAt | sortOrder | startDate | endDate（Experience 专属白名单）
-order       asc | desc
-locale      zh-CN | en-US（只影响展示用 role/company 的选择）
-```
-
-```text
-不接受 status / featured 参数（experiences 没有这两列）
-sort 白名单不接受 publishedAt（该列不存在）
-不传 sort/order 时使用默认顺序：sortOrder ASC → startDate DESC → createdAt DESC
-```
-
-Request Body（创建）：
-
-```json
-{
-  "sortOrder": 1,
-  "employmentType": "FULL_TIME",
-  "location": "Shanghai",
-  "startDate": "2024-01-01",
-  "endDate": null,
-  "isCurrent": true,
-  "translations": [
-    {
-      "locale": "zh-CN",
-      "roleName": "软件工程师",
-      "companyName": "示例公司",
-      "summary": "摘要",
-      "content": "详细内容"
-    }
-  ]
-}
-```
-
-Validation：
-
-```text
-employmentType  可选；只能是 FULL_TIME | PART_TIME | FREELANCE | CONTRACT | SELF_EMPLOYED | OTHER
-location        可选；最长 200
-startDate / endDate  可选；ISO date string
-isCurrent       可选；boolean，默认 false
-translations    必填；至少 1 条；locale 只能是 zh-CN | en-US；roleName 必填且最长 200
-                companyName 最长 200；summary 最长 2000
-同一请求内 locale 不能重复 → 400 VALIDATION_ERROR（DUPLICATE_LOCALE）
-isCurrent = true 时 endDate 必须为空 → 否则 400 VALIDATION_ERROR（CURRENT_WITH_END_DATE）
-startDate 不能晚于 endDate → 否则 400 VALIDATION_ERROR（INVALID_DATE_RANGE）
-```
-
-Response（列表项）：
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "uuid",
-      "role": "软件工程师",
-      "company": "示例公司",
-      "employmentType": "FULL_TIME",
-      "location": "Shanghai",
-      "startDate": "2024-01-01",
-      "endDate": null,
-      "isCurrent": true,
-      "sortOrder": 1,
-      "locale": "zh-CN",
-      "localeFallback": false,
-      "translationStatus": { "zh-CN": true, "en-US": false },
-      "missingLocales": ["en-US"],
-      "createdAt": "2026-09-01T00:00:00.000Z",
-      "updatedAt": "2026-09-01T00:00:00.000Z"
-    }
-  ],
-  "meta": { "page": 1, "pageSize": 12, "total": 2, "totalPages": 1 }
-}
-```
-
-Errors：
-
-```text
-400 VALIDATION_ERROR   DTO 校验失败 / 重复 locale / isCurrent 与 endDate 冲突 / 非法日期区间
-401 UNAUTHORIZED       未认证
-403 FORBIDDEN          非 ADMIN
-404 NOT_FOUND          不存在的 Experience
-500 INTERNAL_ERROR
-```
-
-```text
-Experience 没有 slug 与唯一业务列，因此不会出现 409 CONFLICT
-```
+> **已下线（决策 D-1）**：`/api/v1/admin/experiences` 的全部 CRUD 端点（list / detail / create / update / delete）
+> 已从后端移除，现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。
+> 后端 `modules/admin/experience`（含 `DUPLICATE_LOCALE` / `CURRENT_WITH_END_DATE` / `INVALID_DATE_RANGE` 校验）
+> 与前端 `/admin/experience/**` 编辑页、service、composable 均已删除，这些校验规则不再适用于任何现有端点。
+> Admin 侧的只读内容浏览请使用 `/api/v1/admin/knowledge-content/*`（§1.1）。
 
 ---
 
@@ -1402,19 +1080,44 @@ Experience 没有 slug 与唯一业务列，因此不会出现 409 CONFLICT
 
 ## Public
 
+```http
+GET /api/v1/categories
+```
+
+Query：`locale`（`zh-CN | en-US`，默认 `zh-CN`），也支持 `Accept-Language`（优先级见 §8）。
+
+数据源：Knowledge Base 生成快照（`KnowledgeContentService.publicCategories`，由 `TaxonomyService` 代理），
+**不再查询旧 PostgreSQL taxonomy 表**；返回的 slug 可直接用于 §10.1 / §11 / §12.1 的 `?category=` 过滤。
+
+Response：
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "platform", "slug": "platform", "name": "平台", "locale": "zh-CN", "localeFallback": false }
+  ],
+  "meta": null
+}
+```
+
 ```text
-GET /categories
+id 与 slug 相同（快照派生，没有数据库 UUID）
+只覆盖 project / lab / writing 三类 public 内容实际用到的分类
+slug 由同一内容的跨语言标签派生（优先取 ASCII 变体），因此 zh-CN 与 en-US 返回相同 slug
+按 slug 升序
 ```
 
 ## Admin
 
-```text
-GET    /admin/categories
-GET    /admin/categories/:id
-POST   /admin/categories
-PATCH  /admin/categories/:id
-DELETE /admin/categories/:id
+```http
+GET /api/v1/admin/categories
 ```
+
+只读（`AdminReferenceController` → `AdminReferenceService`，JWT + ADMIN），响应结构见 §10.8。
+数据仍来自旧 PostgreSQL `categories` / `category_translations` 表，与 Public 快照不同源。
+
+**不存在** `POST` / `PATCH` / `DELETE` / `GET /admin/categories/:id` 端点（从未实现）。
 
 Category 支持：
 
@@ -1423,27 +1126,31 @@ zh-CN
 en-US
 ```
 
-Translation 通过独立 Translation Record 管理。
-
 ---
 
 # 15. Tag API
 
 ## Public
 
-```text
-GET /tags
+```http
+GET /api/v1/tags
 ```
+
+Query 与数据源规则同 §14（`KnowledgeContentService.publicTags`，覆盖 `tags` 与 `technologies` 字段），
+返回的 slug 可直接用于 `?tag=` 过滤。
+
+Response 结构同 §14（`id` / `slug` / `name` / `locale` / `localeFallback`，按 slug 升序）。
 
 ## Admin
 
-```text
-GET    /admin/tags
-GET    /admin/tags/:id
-POST   /admin/tags
-PATCH  /admin/tags/:id
-DELETE /admin/tags/:id
+```http
+GET /api/v1/admin/tags
 ```
+
+只读（`AdminReferenceController` → `AdminReferenceService`，JWT + ADMIN），响应结构见 §10.8。
+数据仍来自旧 PostgreSQL `tags` / `tag_translations` 表，与 Public 快照不同源。
+
+**不存在** `POST` / `PATCH` / `DELETE` / `GET /admin/tags/:id` 端点（从未实现）。
 
 Tag slug 必须唯一。
 
@@ -1486,6 +1193,11 @@ metadata
 > （不会退化成 `http://localhost:<API_PORT>`）。`url` 始终是
 > `<MEDIA_PUBLIC_BASE_URL>/media/<yyyy>/<mm>/<uuid>.<ext>`，绝不出现磁盘路径
 > （`/srv/eson-media/...`）或 `file://`。详见 docs/ARCHITECTURE.md §28.3。
+
+> **媒体库不进入 Public 内容（R-20）**：`/admin/media` 的上传、媒体库与 MediaPicker **不会改变任何 Public 页面**。
+> Public 内容只来自外部 `ESON-Knowledge-Base` 生成的快照（`frontend/app/data/content.generated.ts`），
+> 该快照不消费媒体库记录（`gallery` 当前恒为空，封面由生成流程写入）。
+> 闭环需要 Knowledge Base 支持媒体引用，**尚未实现**；媒体 API 目前只服务 Admin 侧。
 
 ---
 
@@ -1694,7 +1406,8 @@ references:
 ```text
 不存在 GET /api/v1/admin/media/:id
 不存在 Public Media API（例如 GET /api/v1/media/* 或 /api/v1/public/media）
-Public Work / Lab detail 通过内容详情返回 cover 与 gallery（见 §10.2 / §11）
+Public 页面不调用任何媒体 API：封面与 gallery 直接读取生成快照（见 §16.6 / §16.7）
+后端 Public 内容详情会返回 cover（后端快照对象原样透出）与 gallery（当前恒为 []）
 storageKey 与私有存储路径不出现在任何响应中
 ```
 
@@ -1702,69 +1415,83 @@ storageKey 与私有存储路径不出现在任何响应中
 
 ## 16.6 Public Cover
 
-Public 站点的封面（Work / Lab / Writing）**只消费内容 API 返回的 `cover`**：
+Public 站点的 Work / Lab / Writing **详情页已渲染封面**，封面同时是 `og:image` / `twitter:image` 的来源
+（三类详情页共用 `frontend/app/composables/useCoverMeta.ts`）：
 
-```json
-{ "cover": { "url": "https://...", "alt": "...", "width": 1600, "height": 900 } }
+```text
+Work    detail ✅
+Lab     detail ✅
+Writing detail ✅
 ```
 
-- 前端不使用 `storageKey` / media id 拼接 URL
-- 相对路径（如 `/media/...`）按 **API origin** 解析为绝对地址
-- alt 回退顺序：`media.alt` → 内容标题 → 空字符串（装饰性）
-- 图片缺失或加载失败（含 SSR 早于 hydration 失败）→ 品牌化 `PlaceholderVisual`
-- detail hero 使用 `loading="eager"` + `fetchpriority="high"`；列表与卡片使用 `lazy`
-- **Cover 是唯一的 `og:image` 来源**
-- Writing detail 的 JSON-LD `image`、`og:image`、`twitter:image` 使用同一个 canonical cover URL；无 cover 时不生成这些字段
+数据来源：Public 页面读取生成快照 `frontend/app/data/content.generated.ts` 中的 `cover`
+（`MediaRef`：`{ src, alt, width?, height? }`），**不是**后端 API 的 `{ url, ... }` 视图模型；
+后端 Public API 的 `cover` 字段是后端快照对象的原样透出（可能带 `kind` / `tone` / `label` / `caption`）。
+
+渲染与 meta：
+
+```text
+前端不使用 storageKey / media id 拼接 URL
+alt 回退顺序：cover.alt → 内容标题 → 空字符串（装饰性）
+详情页 hero：<img :src :alt loading="eager" fetchpriority="high">；无 cover 时不渲染 img
+  Work / Lab 在「无 cover 且 gallery 为空」时额外渲染一个 role="img" 的占位区块（i18n common.imageUnavailable）
+列表页与卡片当前不渲染 cover
+og:image / twitter:image 及其 :alt 使用与 app.vue 默认图相同的 key：
+  有 cover → 覆盖站点默认图与默认 alt
+  无 cover → 不输出条目，回退到站点默认图（每页只有一个 og:image）
+JSON-LD image 使用同一个 cover URL（Work / Lab createCreativeWorkSchema、Writing Article）；无 cover 时不输出 image
+```
+
+URL 解析（`frontend/app/utils/cover.ts` 的 `resolveMediaUrl(url, apiBase)`）：
+
+```text
+相对路径 /media/...                          → 按当前 API origin 解析为绝对地址
+绝对地址且 pathname 以 /media/ 开头          → 按当前 API origin 重新解析（按路径判定、与 host 无关；
+                                                生成快照硬编码了生产绝对地址 https://esonji.cn/media/...）
+其它路径的绝对地址（外链图床等）              → 原样返回
+```
 
 ---
 
 ## 16.7 Public Gallery
 
-范围（**IMPLEMENTED**）：
+范围：
 
 ```text
-Work   ✅
-Lab    ✅
+Work   ✅（渲染已实现）
+Lab    ✅（渲染已实现）
 Writing ✖（不实现，不存在 Writing Gallery）
 ```
 
-数据来源：内容详情 API（list 不返回 gallery）：
-
-```http
-GET /api/v1/work/:slug
-GET /api/v1/lab/:slug
-```
+数据来源：Public 页面读取生成快照中的 `gallery`（不是内容详情 API）；后端 Public 内容详情的 `gallery`
+字段当前**恒为 `[]`**（`KnowledgeContentService.toPublicDetail` 硬编码）。生成快照的 `gallery` 同样恒为空数组，
+因此当前没有任何 Public 页面会渲染 gallery 图片；媒体库上传不会填充它（见 §16 的 R-20 说明）。
 
 ```json
 {
   "gallery": [
     {
       "id": "media-uuid",
-      "caption": null,
-      "sortOrder": 0,
-      "media": { "url": "https://...", "alt": "...", "width": 1600, "height": 900 }
+      "caption": "...",
+      "media": { "src": "https://...", "alt": "...", "width": 1600, "height": 900 }
     }
   ]
 }
 ```
 
 ```text
-顺序     = 后端 sort_order ASC（frontend 不再排序 / 反转 / 去重）
+顺序     = 快照顺序（frontend 不再排序 / 反转 / 去重）
 空 gallery = []
-caption  可为 null（当前无编辑入口，实际恒为 null）
 cover 可以同时出现在 gallery 中
 ```
 
-渲染（**IMPLEMENTED**）：
+渲染（**IMPLEMENTED**，仅在快照提供 gallery 条目时生效）：
 
 ```text
-固有比例展示（width/height），不做裁切，不使用 object-cover
-缺少尺寸 → 稳定比例容器 + object-contain（不塌陷、不变形）
-布局：desktop 2 列 / tablet 2 列 / mobile 1 列
-loading="lazy" + decoding="async"，不使用 fetchpriority
-单张加载失败只影响该张（回退 PlaceholderVisual），不影响其它图片或页面
-caption 为 null / 空 / 空白 → 不渲染 caption 节点
-alt 回退同 §16.6
+布局：mobile 1 列 / md 2 列
+图片：<img :src :alt loading="lazy">
+caption 使用条目 caption
+alt 回退：media.alt → caption
 静态展示：无 lightbox / zoom / fullscreen / 键盘图片导航 / 手势导航
 不进入 structured data（不扩展 JSON-LD）
 ```
@@ -1786,15 +1513,16 @@ alt 回退同 §16.6
 全局默认      100 requests / 60s（所有端点）
 POST /contact  5 / hour
 POST /auth/login  5 / 15 minutes
+POST /auth/refresh  30 / 15 minutes
 ```
 
 媒体相关：
 
 ```text
-Dedicated media upload rate limit: 10/min — PLANNED / DEFERRED
+Dedicated media upload rate limit — PLANNED / DEFERRED（目标值见 §27）
 ```
 
-> 当前**不存在** upload 专用的 10/min 限流；媒体上传仅受全局 100/min 约束。
+> 当前**不存在** upload 专用限流；媒体上传仅受全局 100 requests / 60s 约束。
 > 该专项限流未实现，属后续阶段工作，不得视为已实现。
 
 ---
@@ -1844,6 +1572,12 @@ IP Hashing
 ip_hash
 ```
 
+```text
+ip_hash 盐值来自环境变量 CONTACT_IP_SALT（生产缺失或仍为开发占位值时启动即失败，非生产默认 dev-only-ip-salt）
+不保存原始 IP，也不保存 User-Agent（contact.service.ts 不再写入 user_agent；Prisma 列保留但不再被写入）
+响应只返回 receipt：{ id, status, createdAt }
+```
+
 ---
 
 # 18. Contact Message Admin API
@@ -1891,9 +1625,12 @@ GET /settings/public
 Admin：
 
 ```text
-GET   /admin/settings
-PATCH /admin/settings
+GET   /admin/settings      （未实现）
+PATCH /admin/settings      （未实现）
 ```
+
+> 后端只实现了 `SettingsController` 的 `GET /api/v1/settings/public`；不存在任何 Admin settings 端点
+> （请求 `/api/v1/admin/settings` 会落到 `404 NOT_FOUND`）。
 
 Public 只能读取允许公开的 settings。
 
@@ -1927,79 +1664,30 @@ Response：
   "data": {
     "id": "uuid",
     "email": "admin@example.com",
-    "role": "ADMIN"
+    "role": "ADMIN",
+    "name": "Eson"
   },
   "meta": null
 }
 ```
 
+`GET /api/v1/auth/me` 由 `JwtAuthGuard` 保护（`Authorization: Bearer`）；用户不存在或已停用 → `401 INVALID_TOKEN`。
+
 ---
 
 # 21. Work Create DTO
 
-Admin：
-
-```http
-POST /api/v1/admin/works
-```
-
-完整字段、校验规则与错误码见 [10.5 Admin Work Create](#105-admin-work-create)。
-
-Request：
-
-```json
-{
-  "slug": "eson-web",
-  "status": "DRAFT",
-  "featured": true,
-  "sortOrder": 1,
-  "coverMediaId": "uuid",
-  "githubUrl": "https://github.com/...",
-  "demoUrl": "https://...",
-  "projectUrl": null,
-  "startDate": "2026-01-01",
-  "endDate": null,
-  "translations": [
-    {
-      "locale": "zh-CN",
-      "title": "Eson_web",
-      "subtitle": "个人工程师品牌网站",
-      "summary": "...",
-      "content": "...",
-      "seoTitle": "...",
-      "seoDescription": "..."
-    },
-    {
-      "locale": "en-US",
-      "title": "Eson_web",
-      "subtitle": "Personal Engineering Website",
-      "summary": "...",
-      "content": "...",
-      "seoTitle": "...",
-      "seoDescription": "..."
-    }
-  ],
-  "categoryIds": [],
-  "tagIds": [],
-  "mediaIds": []
-}
-```
-
-保存时：
-
-```text
-Work
-+ translations
-+ categories
-+ tags
-+ media
-```
-
-必须使用数据库 Transaction。
+> **已下线（决策 D-1）**：`POST /api/v1/admin/works` 及其 DTO（`CreateWorkDto` / `WorkTranslationDto`）已从后端移除，
+> 现在返回普通 `404 NOT_FOUND`（没有 410 兼容桩）。Admin 侧不存在任何内容写入端点，
+> 内容只能通过外部 `ESON-Knowledge-Base` 修改后重新生成快照（§1.1）。详见 §10.5。
 
 ---
 
 # 22. Content Status
+
+> 状态由 Knowledge Base 生成快照提供（快照字段为小写 `draft` / `published` / `archived`，另有 `visibility`：
+> `public` / `internal` / `restricted`）。Admin 侧没有任何内容写入端点，因此下面的生命周期描述的是
+> PostgreSQL `ContentStatus` 枚举（历史 CMS 遗留），当前没有写入方。
 
 统一：
 
@@ -2053,7 +1741,7 @@ ARCHIVED
 
 所有排序字段必须由后端白名单控制。
 
-允许：
+允许（`SORT_FIELDS`，Public 内容列表 DTO 通过 `@IsIn` 强制）：
 
 ```text
 createdAt
@@ -2061,6 +1749,8 @@ updatedAt
 publishedAt
 sortOrder
 ```
+
+方向白名单（`SORT_ORDERS`）：`asc` / `desc`。
 
 禁止客户端传入任意 SQL 字段。
 
@@ -2071,19 +1761,28 @@ sortOrder
 ?order=desc
 ```
 
-后端必须进行 enum / whitelist validation。
+实现（`KnowledgeContentService.publicList`）：
+
+```text
+非白名单 sort / order → 400 VALIDATION_ERROR（DTO 层拦截，不是静默回退）
+Work / Lab 默认 sortOrder ASC；Writing 默认 publishedAt DESC
+sortOrder 对应快照的 order 字段
+createdAt 缺失时回退 updatedAt
+所有排序都带稳定 id tie-break，保证分页结果可复现
+Experience 列表不接受 sort / order，固定 sortOrder ASC + id tie-break（§13）
+```
 
 ---
 
 # 24. Filtering
 
-Category：
+Category（ASCII slug，非法值 → `400 VALIDATION_ERROR`）：
 
 ```text
 ?category=ai
 ```
 
-Tag：
+Tag（ASCII slug，非法值 → `400 VALIDATION_ERROR`）：
 
 ```text
 ?tag=vue
@@ -2095,6 +1794,14 @@ Featured：
 ?featured=true
 ```
 
+分类 / 标签过滤实现（`KnowledgeContentService.publicList`）：
+
+```text
+对 query 值做 slugify 后与记录的分类 / 标签 slug 集合比对
+slug 集合来自该内容所有语言变体的标签（优先取 ASCII 变体），因此 zh-CN 显示名也能用 ASCII slug 命中
+可用 slug 由 GET /api/v1/categories 与 GET /api/v1/tags 返回（同一快照派生，见 §14 / §15）
+```
+
 Status：
 
 ```text
@@ -2103,15 +1810,14 @@ Status：
 
 注意：
 
-Public API 不允许客户端通过：
+Public 内容 DTO（`ContentQueryDto`）没有 `status` 字段；全局 `ValidationPipe` 启用 `forbidNonWhitelisted`，
+因此客户端传入 `?status=DRAFT` 会被直接拒绝：
 
 ```text
-?status=DRAFT
+400 VALIDATION_ERROR
 ```
 
-读取 Draft。
-
-Public API 的状态过滤由服务器强制限制。
+Public API 的状态过滤由服务器强制限制（只返回 `status === 'published'` 且 `visibility === 'public'` 的记录）。
 
 ---
 
@@ -2177,32 +1883,21 @@ RolesGuard
 
 # 27. Rate Limiting
 
-至少限制：
+已实现的限流（`@nestjs/throttler`，按 IP；`app.set('trust proxy', 1)` 只信任 1 跳反向代理）：
 
 ```text
-POST /auth/login
-POST /contact
-POST /admin/media
+全局默认              100 requests / 60s（所有端点）
+POST /auth/login      5 / 15 minutes
+POST /auth/refresh    30 / 15 minutes
+POST /contact         5 / hour
 ```
 
-建议策略：
-
-Login：
-
-```text
-5 attempts / 15 minutes / IP
-```
-
-Contact：
-
-```text
-5 requests / hour / IP
-```
+超出阈值返回 `429 RATE_LIMITED`（统一错误 envelope）。
 
 Media：
 
 ```text
-30 uploads / hour / authenticated user
+30 uploads / hour / authenticated user — PLANNED / DEFERRED（当前媒体上传只受全局 100/min 约束，见 §16.8）
 ```
 
 实际生产参数可以根据部署环境调整。
@@ -2259,6 +1954,20 @@ locale
 pagination
 slug
 ```
+
+全局 `ValidationPipe`：`whitelist: true`、`forbidNonWhitelisted: true`、`transform: true`。
+未知字段不会被忽略，而是直接返回 `400 VALIDATION_ERROR`。
+
+请求体上限（`backend/src/main.ts`）：
+
+```text
+app.useBodyParser('json', { limit: '1mb' })
+app.useBodyParser('urlencoded', { extended: true, limit: '1mb' })
+```
+
+超过上限返回 `413 Payload Too Large`，错误码 `VALIDATION_ERROR`（§7）。
+媒体上传走 `multipart/form-data`，不受该 JSON 上限约束（单文件 ≤ 10MB，见 §16.1）。
+内容字段 `content` 没有 `MaxLength` 约束（避免拒绝已发布的长文）。
 
 禁止依赖前端验证作为唯一安全机制。
 
@@ -2366,30 +2075,41 @@ Backend：
 backend/src/
 
 ├── common/
-│   ├── decorators/
+│   ├── constants/
+│   ├── dto/
+│   ├── errors/
 │   ├── filters/
-│   ├── guards/
 │   ├── interceptors/
-│   ├── pipes/
-│   └── responses/
+│   ├── logging/
+│   ├── types/
+│   └── utils/
 │
 ├── config/
 │
+├── content/                （Knowledge Base 生成快照 + 确定性 UUID）
+│
+├── health/
+│
 ├── modules/
+│   ├── admin/              （stats + 只读 reference + contact messages）
 │   ├── auth/
+│   ├── contact/
+│   ├── experience/
+│   ├── knowledge-content/  （Public 内容 + Admin 只读内容源）
+│   ├── lab/
+│   ├── media/
+│   ├── settings/
+│   ├── taxonomy/           （Public categories / tags，代理 KnowledgeContentService）
 │   ├── users/
 │   ├── work/
-│   ├── lab/
-│   ├── writing/
-│   ├── experience/
-│   ├── categories/
-│   ├── tags/
-│   ├── media/
-│   ├── contact/
-│   └── settings/
+│   └── writing/
 │
 └── prisma/
 ```
+
+> 旧 `modules/admin/{work,lab,writing,experience}`、`modules/admin/shared` 与各内容模块的 `*.service.ts`
+> 已随决策 D-1 删除；`work` / `lab` / `writing` / `experience` 模块现在只有薄 Controller，直接委托 `KnowledgeContentService`。
+> 不存在独立的 `categories` / `tags` 模块（Public 走 `taxonomy`，Admin 走 `admin`）。
 
 每个 Module 推荐：
 
@@ -2445,11 +2165,12 @@ publish workflow
 例如：
 
 ```text
-WorkService.create()
-WorkService.update()
-WorkService.publish()
-WorkService.archive()
-WorkService.findPublicBySlug()
+KnowledgeContentService.publicList() / publicFind() / listAdmin() / getAdminItem()
+KnowledgeContentService.publicCategories() / publicTags() / getDashboardCounts()
+MediaService.upload() / listForAdmin() / updateMetadata() / remove()
+AuthService.login() / refresh() / me()
+AdminReferenceService.listCategories() / listTags()
+AdminContactService.list() / findById() / updateStatus()
 ```
 
 ---
@@ -2593,16 +2314,42 @@ ISR
 
 # 41. API Logging
 
-记录：
+已接入 `pino`（`backend/src/common/logging/pino-logger.service.ts`，通过 `app.useLogger(...)` 替换 Nest 默认 Logger）：
 
 ```text
-request id
+输出：结构化 JSON；level 输出为可读标签（fatal / error / warn / info / debug / trace）
+base 字段：service = "eson-web-backend"
+级别：由 LOG_LEVEL 控制（生产默认 info，开发默认 debug；非法值启动即失败）
+```
+
+请求日志（`backend/src/main.ts` 的 request-log 中间件，`response.on('finish')` 时输出）：
+
+```text
+event: 'http.request'
+requestId
 method
 path
 status
-duration
-user id if authenticated
-error code
+durationMs
+userId（仅在请求已通过 JwtAuthGuard 时输出）
+```
+
+```text
+requestId：仅当入站 x-request-id 匹配 /^[A-Za-z0-9._-]{1,100}$/ 时沿用，否则生成 randomUUID()
+requestId 通过响应头 x-request-id 回传
+不记录 query string、header 与 body
+```
+
+认证事件日志（`AuthService`）：登录成功 / 登录失败 / 刷新成功 / 刷新失败，只记录 userId 与结果。
+
+> 当前**没有** Admin 写操作审计日志（Admin 侧不存在内容写入端点）。
+
+Redact（命中即输出 `[REDACTED]`，含 `*.` 与 `headers.` 变体）：
+
+```text
+password / passwordHash / token / accessToken / refreshToken / secret / authorization / cookie
+*.password / *.passwordHash / *.token / *.accessToken / *.refreshToken / *.secret / *.authorization / *.cookie
+headers.authorization / headers.cookie
 ```
 
 禁止记录：
@@ -2614,50 +2361,23 @@ refresh token
 sensitive secrets
 ```
 
-建议加入：
-
-```text
-X-Request-ID
-```
-
-用于前后端问题追踪。
-
 ---
 
 # 42. API Transaction Rules
 
-以下操作必须 Transaction：
+旧 Admin 内容 CRUD（Create / Update Work / Lab / Writing / Experience）已随决策 D-1 下线，
+当前**不存在任何内容写入端点**，因此也不存在内容写事务。
+
+仍然生效的写路径规则：
 
 ```text
-Create Work
-Update Work
-Create Lab
-Update Lab
-Create Writing
-Update Writing
-Create Experience
-Update Experience
+媒体上传：storage.put() 成功后才创建数据库记录；数据库创建失败则补偿删除已写入对象（见 §16.1）
+媒体删除：先删除存储对象，成功后再删除数据库记录；存储删除失败 → 503 STORAGE_DELETE_FAILED，数据库记录保留（见 §16.4）
+联系表单：单条 contact_messages 记录写入
 ```
 
-例如 Work：
-
-```text
-BEGIN
-
-update work
-update translations
-update categories
-update tags
-update media
-
-COMMIT
-```
-
-任何一步失败：
-
-```text
-ROLLBACK
-```
+如果未来重新引入内容写入端点，涉及多条记录（本体 + translations + 关系表）的操作必须使用数据库 Transaction，
+任一步失败整体 ROLLBACK。
 
 ---
 
@@ -2675,12 +2395,15 @@ API v1 必须满足：
 
 ## Content
 
-- [ ] Work CRUD works
-- [ ] Lab CRUD works
-- [ ] Writing CRUD works
-- [ ] Experience CRUD works
-- [ ] Category CRUD works
-- [ ] Tag CRUD works
+- [ ] Public Work list / detail works（快照读取）
+- [ ] Public Lab list / detail works（快照读取）
+- [ ] Public Writing list / detail works（快照读取）
+- [ ] Public Experience list works（快照读取）
+- [ ] Public Category / Tag list works（快照派生）
+- [ ] Admin 只读内容源 `/api/v1/admin/knowledge-content/*` works
+- [ ] Admin 只读 reference（categories / tags / media）works
+- [ ] Admin `/api/v1/admin/stats` 返回完整计数（含 services / profile / technology）
+- [ ] 旧 `/api/v1/admin/{works,labs,writings,experiences}` 返回 404（已下线，决策 D-1）
 
 ## Public API
 
@@ -2772,21 +2495,26 @@ Codex implementation顺序：
 V1 必须实现：
 
 ```text
-Authentication
-Work
-Lab
-Writing
-Experience
-Categories
-Tags
-Media
-Contact
-Settings
+Authentication（login / refresh / logout / me）
+Public 内容读取（Work / Lab / Writing / Experience，快照派生）
+Public Categories / Tags（快照派生）
+Admin 只读内容源（/api/v1/admin/knowledge-content/*）
+Admin 只读参考数据与统计（categories / tags / media / stats）
+Media（Admin 上传 / 列表 / alt 更新 / 删除）
+Contact（Public 提交 + Admin 消息管理）
+Settings（Public 只读）
+Health
 ```
 
 V1 不实现：
 
 ```text
+Admin 内容写入（旧 /api/v1/admin/{works,labs,writings,experiences} CRUD 已下线，决策 D-1）
+Admin Category / Tag 写入
+Knowledge Base 写入通道
+媒体进入 Public 内容的闭环（R-20，需外部 Knowledge Base 支持媒体引用）
+Refresh Token 撤销 / 会话表（决策 D-8）
+S3 / MinIO 运行时接入
 Comments
 Newsletter
 Social Login

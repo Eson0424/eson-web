@@ -5,6 +5,7 @@ import {
   createCreativeWorkSchema,
   createPersonSchema,
   createWebsiteSchema,
+  serializeJsonLd,
 } from '../../app/utils/structured-data'
 
 describe('structured data', () => {
@@ -65,5 +66,16 @@ describe('structured data', () => {
     expect(schema).not.toHaveProperty('datePublished')
     expect(schema).not.toHaveProperty('image')
     expect(schema.author['@id']).toBe('https://esonji.cn/#person')
+  })
+
+  it('escapes < so inline JSON-LD cannot be closed by content', () => {
+    const serialized = serializeJsonLd({
+      '@context': 'https://schema.org',
+      name: 'A </script><script>alert(1)</script>',
+    })
+
+    expect(serialized).not.toContain('</script>')
+    expect(serialized).toContain('\\u003c/script>')
+    expect(JSON.parse(serialized).name).toBe('A </script><script>alert(1)</script>')
   })
 })

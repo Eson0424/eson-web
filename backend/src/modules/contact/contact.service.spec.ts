@@ -16,7 +16,7 @@ describe('ContactService', () => {
     service = new ContactService({ contactMessage: { create } } as unknown as PrismaService)
   })
 
-  it('stores only a hashed IP, never the raw address', async () => {
+  it('stores only a hashed IP, never the raw address or the user agent', async () => {
     await service.create(
       {
         name: 'Demo',
@@ -25,7 +25,6 @@ describe('ContactService', () => {
         message: 'A message long enough for validation.',
       },
       '203.0.113.10',
-      'vitest',
     )
 
     const payload = create.mock.calls[0]?.[0]?.data as Record<string, unknown>
@@ -34,12 +33,12 @@ describe('ContactService', () => {
     expect(payload.ipHash).not.toBe('203.0.113.10')
     expect(JSON.stringify(payload)).not.toContain('203.0.113.10')
     expect(payload.email).toBe('demo@example.com')
+    expect(payload).not.toHaveProperty('userAgent')
   })
 
   it('returns a minimal receipt instead of the stored row', async () => {
     const result = await service.create(
       { name: 'Demo', email: 'demo@example.com', subject: 'Hello', message: 'Message body.' },
-      undefined,
       undefined,
     )
 

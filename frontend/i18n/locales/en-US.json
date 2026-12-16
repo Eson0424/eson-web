@@ -299,7 +299,8 @@
       "prototype": "Prototype",
       "ongoing": "Ongoing",
       "research": "Research",
-      "paused": "Paused"
+      "paused": "Paused",
+      "unknown": "Unknown status"
     },
     "sandbox": "Experimental Sandbox",
     "heroTitle": "Interesting failures beat boring success.",

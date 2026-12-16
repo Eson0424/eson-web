@@ -42,6 +42,41 @@ const MEDIA_REASON =
   'must be set explicitly when NODE_ENV=production (no localhost / container-filesystem fallback)'
 
 const DEFAULT_CORS_ORIGIN = 'http://localhost:3000'
+const PINO_LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const
+
+function readPositiveInteger(
+  key: string,
+  raw: string | undefined,
+  fallback: number,
+  max = Number.MAX_SAFE_INTEGER,
+): number {
+  if (raw === undefined || raw.trim() === '') {
+    return fallback
+  }
+
+  const value = Number(raw)
+
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    throw new EnvValidationError([key], 'must be a positive integer')
+  }
+
+  return value
+}
+
+function readLogLevel(raw: string | undefined, isProduction: boolean): string {
+  const fallback = isProduction ? 'info' : 'debug'
+  const value = raw?.trim().toLowerCase()
+
+  if (!value) {
+    return fallback
+  }
+
+  if (!(PINO_LOG_LEVELS as readonly string[]).includes(value)) {
+    throw new EnvValidationError(['LOG_LEVEL'], `must be one of: ${PINO_LOG_LEVELS.join(', ')}`)
+  }
+
+  return value
+}
 
 /**
  * CORS origin 列表（Phase 5-I 修复）。
@@ -105,6 +140,7 @@ export interface AppEnv {
   accessTokenTtlSeconds: number
   refreshTokenTtlSeconds: number
   contactIpSalt: string
+  logLevel: string
   storage: {
     /** local（默认，本地文件系统）| s3（S3-compatible，驱动在后续阶段实现） */
     driver: string
@@ -140,6 +176,11 @@ export function readEnv(): AppEnv {
     invalidSecrets,
   )
 
+  // access / refresh 必须使用不同密钥，避免 refresh token 与 access token 可互相代替
+  if (isProduction && jwtSecret.length > 0 && jwtSecret === jwtRefreshSecret) {
+    invalidSecrets.push('JWT_REFRESH_SECRET')
+  }
+
   // fail-fast：生产环境缺失/无效 secret 时拒绝启动（不静默使用 dev 占位值）
   if (invalidSecrets.length > 0) {
     throw new EnvValidationError(invalidSecrets)
@@ -168,14 +209,19 @@ export function readEnv(): AppEnv {
   return {
     nodeEnv,
     isProduction,
-    port: Number(process.env.PORT ?? process.env.API_PORT ?? 3001),
+    port: readPositiveInteger('PORT', process.env.PORT ?? process.env.API_PORT, 3001, 65535),
     corsOrigin,
     databaseUrl: process.env.DATABASE_URL ?? '',
     jwtSecret,
     jwtRefreshSecret,
-    accessTokenTtlSeconds: Number(process.env.JWT_ACCESS_TTL ?? 900),
-    refreshTokenTtlSeconds: Number(process.env.JWT_REFRESH_TTL ?? 604800),
+    accessTokenTtlSeconds: readPositiveInteger('JWT_ACCESS_TTL', process.env.JWT_ACCESS_TTL, 900),
+    refreshTokenTtlSeconds: readPositiveInteger(
+      'JWT_REFRESH_TTL',
+      process.env.JWT_REFRESH_TTL,
+      604800,
+    ),
     contactIpSalt,
+    logLevel: readLogLevel(process.env.LOG_LEVEL, isProduction),
     storage: {
       driver: storageDriver,
       endpoint: process.env.S3_ENDPOINT,

@@ -7,7 +7,7 @@ import type {
   KnowledgeVisibility,
 } from '~/services/knowledge-content.service'
 
-const { kind: fixedKind } = defineProps<{
+const props = defineProps<{
   kind?: KnowledgeKind
 }>()
 
@@ -24,7 +24,17 @@ const {
 } = useAdminKnowledgeContent()
 
 const search = ref('')
-const kind = ref<KnowledgeKind | ''>(fixedKind ?? '')
+const fixedKind = computed(() => props.kind)
+const kind = ref<KnowledgeKind | ''>(props.kind ?? '')
+// query 参数（/admin/content-source?kind=xxx）在同一组件内变化时必须同步筛选，
+// 否则固定 kind 的下拉框与实际过滤条件会停留在初始化时的值。
+watch(
+  () => props.kind,
+  (value) => {
+    kind.value = value ?? ''
+  },
+  { immediate: true },
+)
 const locale = ref<'zh-CN' | 'en-US' | ''>('')
 const contentStatus = ref<KnowledgeStatus | ''>('')
 const visibility = ref<KnowledgeVisibility | ''>('')
@@ -75,7 +85,7 @@ async function openDetail(item: KnowledgeAdminItem) {
 
 function resetFilters() {
   search.value = ''
-  kind.value = fixedKind ?? ''
+  kind.value = fixedKind.value ?? ''
   locale.value = ''
   contentStatus.value = ''
   visibility.value = ''

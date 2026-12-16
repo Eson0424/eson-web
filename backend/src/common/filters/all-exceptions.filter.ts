@@ -84,6 +84,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
+    if (prismaCode === 'P2003') {
+      return {
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.CONFLICT,
+        message: 'Referenced resource does not exist',
+        details: [],
+      }
+    }
+
     if (prismaCode === 'P2025') {
       return {
         status: HttpStatus.NOT_FOUND,
@@ -109,6 +118,8 @@ function statusToCode(status: number, hasValidationDetails: boolean): ErrorCode 
 
   switch (status) {
     case HttpStatus.BAD_REQUEST:
+    case HttpStatus.PAYLOAD_TOO_LARGE:
+    case HttpStatus.UNSUPPORTED_MEDIA_TYPE:
     case HttpStatus.UNPROCESSABLE_ENTITY:
       return ERROR_CODES.VALIDATION_ERROR
     case HttpStatus.UNAUTHORIZED:
@@ -121,6 +132,8 @@ function statusToCode(status: number, hasValidationDetails: boolean): ErrorCode 
       return ERROR_CODES.CONFLICT
     case HttpStatus.TOO_MANY_REQUESTS:
       return ERROR_CODES.RATE_LIMITED
+    case HttpStatus.SERVICE_UNAVAILABLE:
+      return ERROR_CODES.SERVICE_UNAVAILABLE
     default:
       return ERROR_CODES.INTERNAL_ERROR
   }

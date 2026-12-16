@@ -1,16 +1,16 @@
-import type { AdminContentDetailLike } from '~/utils/content-form'
-
 /**
- * Admin 内容 API 客户端工厂（Work / Lab 共用）。
+ * Admin 列表型 API 客户端工厂（媒体库与联系消息共用）。
  *
  * 只负责：Base URL、Authorization、envelope 解包（docs/API.md §5）与超时。
- * 资源路径由调用方给出（/admin/works、/admin/labs ...），组件不直接 fetch（AGENTS §38）。
+ * 资源路径由调用方给出（/admin/media、/admin/messages），组件不直接 fetch（AGENTS §38）。
  */
+
+export type AdminContentStatusValue = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
 export interface AdminContentListItem {
   id: string
   slug: string
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status: AdminContentStatusValue
   featured: boolean
   title: string
   locale: string
@@ -33,13 +33,6 @@ export interface AdminContentListMeta {
 export interface AdminContentListResult<TListItem = AdminContentListItem> {
   items: TListItem[]
   meta: AdminContentListMeta
-}
-
-export interface AdminContentDetailBase extends AdminContentDetailLike {
-  id: string
-  cover?: { src: string; alt: string } | null
-  createdAt: string
-  updatedAt: string
 }
 
 interface ApiEnvelope<TData> {
@@ -74,8 +67,8 @@ function toListMeta(meta: unknown, itemCount: number): AdminContentListMeta {
 }
 
 /**
- * 资源客户端的真实实现；Work / Lab / Writing / Experience 的 service 都是它的薄封装。
- * `TListItem` 默认是内容型列表项（slug/status/featured），Experience 传入自己的列表项类型。
+ * 资源客户端的真实实现；调用方（媒体库 / 联系消息 service）是它的薄封装。
+ * `TListItem` 默认是内容型列表项（slug/status/featured），调用方可以传入自己的列表项类型。
  */
 export function createAdminContentResource<TDetail, TListItem = AdminContentListItem>(
   path: string,
@@ -154,21 +147,4 @@ export function createAdminContentResource<TDetail, TListItem = AdminContentList
   }
 
   return { list, detail, create, update, remove }
-}
-
-/** Work / Lab 编辑所需的只读引用数据（categories / tags / media） */
-export function useAdminReferenceService() {
-  const config = useRuntimeConfig()
-
-  async function fetchOptions<TItem>(accessToken: string, path: string): Promise<TItem[]> {
-    const response = await $fetch<ApiEnvelope<TItem[]>>(path, {
-      baseURL: config.public.apiBase,
-      headers: { Authorization: `Bearer ${accessToken}` },
-      timeout: REQUEST_TIMEOUT_MS,
-    })
-
-    return Array.isArray(response.data) ? response.data : []
-  }
-
-  return { fetchOptions }
 }

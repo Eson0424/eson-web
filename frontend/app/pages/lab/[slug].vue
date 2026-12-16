@@ -2,7 +2,7 @@
 import type { LabDetail } from '~/types/lab'
 import { statusTone } from '~/utils/aurora'
 import { resolveExternalContentUrl } from '~/utils/external-url'
-import { createBreadcrumbSchema, createCreativeWorkSchema } from '~/utils/structured-data'
+import { createBreadcrumbSchema, createCreativeWorkSchema, serializeJsonLd } from '~/utils/structured-data'
 
 definePageMeta({
   key: (route) => route.fullPath,
@@ -65,6 +65,10 @@ const safeGithubUrl = computed(() =>
 const safeDemoUrl = computed(() =>
   resolveExternalContentUrl(detail.value?.demoUrl, runtimeConfig.public.siteUrl, route.path),
 )
+const { image: coverImage } = useCoverMeta(
+  () => detail.value?.cover,
+  () => detail.value?.title ?? '',
+)
 
 const schema = computed(() =>
   createCreativeWorkSchema({
@@ -74,6 +78,7 @@ const schema = computed(() =>
     url: canonicalUrl.value,
     inLanguage: locale.value,
     siteUrl: runtimeConfig.public.siteUrl,
+    image: coverImage.value?.src,
     datePublished: detail.value?.publishedAt,
     keywords: detail.value?.technologies,
     section: detail.value?.categories[0],
@@ -103,8 +108,8 @@ useSeoMeta({
 useHead(() => ({
   link: [{ href: canonicalUrl.value, rel: 'canonical' }],
   script: [
-    { type: 'application/ld+json', innerHTML: JSON.stringify(schema.value) },
-    { type: 'application/ld+json', innerHTML: JSON.stringify(breadcrumbSchema.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(schema.value) },
+    { type: 'application/ld+json', innerHTML: serializeJsonLd(breadcrumbSchema.value) },
   ],
 }))
 </script>
@@ -135,7 +140,7 @@ useHead(() => ({
       <p class="mt-6 max-w-2xl leading-relaxed text-mist">{{ detail.summary }}</p>
 
       <div class="mt-8 flex flex-wrap gap-2">
-        <span v-for="technology in detail.technologies" :key="technology" class="aurora-chip">
+        <span v-for="(technology, technologyIndex) in detail.technologies" :key="`technology-${technologyIndex}`" class="aurora-chip">
           {{ technology }}
         </span>
       </div>
@@ -171,8 +176,12 @@ useHead(() => ({
       </div>
     </header>
 
+    <div v-if="coverImage" class="mb-10 overflow-hidden rounded-2xl border border-hairline">
+      <img :alt="coverImage.alt" :src="coverImage.src" fetchpriority="high" loading="eager">
+    </div>
+
     <div
-      v-if="!detail.cover && !detail.gallery.length"
+      v-if="!coverImage && !detail.gallery.length"
       class="mb-10 flex min-h-48 items-center justify-center rounded-2xl border border-dashed border-hairline bg-white/[0.015] px-6 text-center"
       role="img"
       :aria-label="t('common.imageUnavailable')"
@@ -201,14 +210,14 @@ useHead(() => ({
         </header>
 
         <div class="space-y-4 leading-relaxed text-mist">
-          <p v-for="paragraph in section.paragraphs" :key="paragraph">{{ paragraph }}</p>
+          <p v-for="(paragraph, paragraphIndex) in section.paragraphs" :key="`${section.id}-p-${paragraphIndex}`">{{ paragraph }}</p>
 
           <ul v-if="section.bullets?.length" class="list-disc space-y-2 pl-5">
-            <li v-for="bullet in section.bullets" :key="bullet">{{ bullet }}</li>
+            <li v-for="(bullet, bulletIndex) in section.bullets" :key="`${section.id}-b-${bulletIndex}`">{{ bullet }}</li>
           </ul>
 
           <div v-if="section.kind === 'technology'" class="flex flex-wrap gap-2 pt-2">
-            <span v-for="technology in detail.technologies" :key="technology" class="aurora-chip">
+            <span v-for="(technology, technologyIndex) in detail.technologies" :key="`${section.id}-t-${technologyIndex}`" class="aurora-chip">
               {{ technology }}
             </span>
           </div>

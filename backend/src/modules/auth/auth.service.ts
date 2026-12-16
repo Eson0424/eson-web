@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import argon2 from 'argon2'
 import { readEnv } from '../../config/env.js'
@@ -27,27 +27,42 @@ interface RefreshPayload {
 @Injectable()
 export class AuthService {
   private readonly env = readEnv()
+  private readonly logger = new Logger(AuthService.name)
+  /** 懒生成的 dummy hash：用于不存在/停用账号路径，使响应耗时与真实校验一致 */
+  private dummyHashPromise: Promise<string> | null = null
 
   constructor(
     private readonly users: UsersService,
     private readonly jwt: JwtService,
   ) {}
 
+  private getDummyHash(): Promise<string> {
+    this.dummyHashPromise ??= argon2.hash('eson-web-timing-safe-dummy-password')
+
+    return this.dummyHashPromise
+  }
+
   async login(email: string, password: string): Promise<AuthTokens> {
     const user = await this.users.findByEmail(email)
 
     // 不区分“用户不存在”与“密码错误”（docs/API.md §4.1）
     if (!user || !user.isActive) {
+      await argon2.verify(await this.getDummyHash(), password).catch(() => false)
+      this.logger.warn('Admin login rejected: invalid credentials')
+
       throw invalidCredentials()
     }
 
     const passwordMatches = await argon2.verify(user.passwordHash, password).catch(() => false)
 
     if (!passwordMatches) {
+      this.logger.warn('Admin login rejected: invalid credentials')
+
       throw invalidCredentials()
     }
 
     await this.users.touchLastLogin(user.id)
+    this.logger.log(`Admin login succeeded: userId=${user.id}`)
 
     return this.issueTokens(user.id, user.email, user.role, user.name)
   }
@@ -74,8 +89,11 @@ export class AuthService {
     const user = await this.users.findById(payload.sub)
 
     if (!user || !user.isActive) {
+      this.logger.warn('Admin refresh rejected: invalid token')
       throw invalidToken()
     }
+
+    this.logger.log(`Admin session refreshed: userId=${user.id}`)
 
     return this.issueTokens(user.id, user.email, user.role, user.name)
   }

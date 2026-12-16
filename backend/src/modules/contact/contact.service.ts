@@ -8,8 +8,8 @@ import type { CreateContactMessageDto } from './dto/create-contact-message.dto.j
 export class ContactService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** 保存联系消息：不存原始 IP，只存哈希（AGENTS §28） */
-  async create(dto: CreateContactMessageDto, ip: string | undefined, userAgent: string | undefined) {
+  /** 保存联系消息：不存原始 IP，只存哈希；不保存 User-Agent（AGENTS §28 最小化访客数据） */
+  async create(dto: CreateContactMessageDto, ip: string | undefined) {
     const message = await this.prisma.contactMessage.create({
       data: {
         name: dto.name.trim(),
@@ -18,7 +18,6 @@ export class ContactService {
         message: dto.message,
         status: 'UNREAD',
         ipHash: hashIp(ip, readEnv().contactIpSalt),
-        userAgent: userAgent?.slice(0, 512) ?? null,
       },
       select: { id: true, status: true, createdAt: true },
     })

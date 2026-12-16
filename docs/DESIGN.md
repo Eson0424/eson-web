@@ -81,6 +81,12 @@ Meta      11 / 16      0.08em  IBM Plex Mono 500
 
 Chinese display headings use Noto Sans SC, controlled line breaks and negative tracking. Metadata is uppercase only for indexes, states, technologies and technical labels. Long-form reading measure is capped at `760px`.
 
+Font delivery: every family is self-hosted. `frontend/public/fonts/` holds the woff2 subsets
+(IBM Plex Sans, IBM Plex Mono, Inter, Noto Sans SC) with their SIL OFL licenses under
+`public/fonts/licenses/`; `frontend/app/assets/css/fonts.css` declares them with local
+`@font-face` rules and `font-display: swap`. No request is made to `fonts.googleapis.com`
+or `fonts.gstatic.com`.
+
 ## 4. Layout
 
 ```text

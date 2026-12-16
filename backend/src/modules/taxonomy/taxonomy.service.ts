@@ -1,49 +1,21 @@
 import { Injectable } from '@nestjs/common'
 import type { SupportedLocale } from '../../common/constants/locale.js'
-import { pickTranslation } from '../../common/utils/translation.js'
-import { PrismaService } from '../../prisma/prisma.service.js'
+import { KnowledgeContentService } from '../knowledge-content/knowledge-content.service.js'
 
-/** Category 与 Tag 的 Public 读取（docs/API.md §14、§15） */
+/**
+ * Category 与 Tag 的 Public 读取（docs/API.md §14、§15）。
+ * 数据源与 Public 内容一致：均由 Knowledge Base 生成快照派生，
+ * 因此返回的 slug 可直接用于 /work、/lab、/writing 的 category / tag 过滤。
+ */
 @Injectable()
 export class TaxonomyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly content: KnowledgeContentService) {}
 
-  async listCategories(locale: SupportedLocale) {
-    const categories = await this.prisma.category.findMany({
-      include: { translations: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-    })
-
-    return categories.map((category) => {
-      const picked = pickTranslation(category.translations, locale)
-
-      return {
-        id: category.id,
-        slug: category.slug,
-        name: picked?.translation.name ?? category.slug,
-        description: picked?.translation.description ?? undefined,
-        locale: picked?.translation.locale,
-        localeFallback: picked?.isFallback ?? false,
-      }
-    })
+  listCategories(locale: SupportedLocale) {
+    return this.content.publicCategories(locale)
   }
 
-  async listTags(locale: SupportedLocale) {
-    const tags = await this.prisma.tag.findMany({
-      include: { translations: true },
-      orderBy: { createdAt: 'asc' },
-    })
-
-    return tags.map((tag) => {
-      const picked = pickTranslation(tag.translations, locale)
-
-      return {
-        id: tag.id,
-        slug: tag.slug,
-        name: picked?.translation.name ?? tag.slug,
-        locale: picked?.translation.locale,
-        localeFallback: picked?.isFallback ?? false,
-      }
-    })
+  listTags(locale: SupportedLocale) {
+    return this.content.publicTags(locale)
   }
 }

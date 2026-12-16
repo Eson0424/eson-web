@@ -32,8 +32,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-eson}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-eson_local_dev_only}
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     volumes:
       - minio-data:/data
     healthcheck:
@@ -58,8 +58,6 @@ services:
       - '3001:3001'
     depends_on:
       postgres:
-        condition: service_healthy
-      minio:
         condition: service_healthy
     volumes:
       - ./backend:/app/backend
