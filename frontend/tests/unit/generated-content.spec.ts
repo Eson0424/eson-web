@@ -94,7 +94,7 @@ describe('Knowledge Base generated website content', () => {
       expect(WEBSITE_CONTENT[locale].home.contact.socials).toEqual([
         {
           label: 'Email',
-          href: 'mailto:jikang0424@163.com',
+          href: 'mailto:esonworks@163.com',
         },
       ])
     }

@@ -133,7 +133,7 @@ describe('home content contract', () => {
       const content = HOME_CONTENT[locale]
 
       expect(content.contact.socials.map((social) => social.label), locale).toEqual(['Email'])
-      expect(content.contact.socials[0]?.href, locale).toBe('mailto:jikang0424@163.com')
+      expect(content.contact.socials[0]?.href, locale).toBe('mailto:esonworks@163.com')
 
       const serialized = JSON.stringify(content).toLowerCase()
 
